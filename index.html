@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Premier League — Story Analytics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --wsc-yellow:#e5ff00; --wsc-yellow-soft:#f5ffa1; --wsc-yellow-pale:#fdffd0;
+      --wsc-blue-dark:#031d9a; --wsc-blue:#2d51ff; --wsc-blue-light:#a7cafc;
+      --wsc-black:#000; --wsc-white:#fff; --wsc-gray:#808080;
+      --bg-page:#0a0a0c; --bg-card:#111115; --bg-section:#16161a;
+      --bg-elevated:#1c1c22; --bg-hover:#22222a;
+      --border:#2a2a34; --border-light:#33333f;
+      --text-primary:#f0f0f2; --text-secondary:#a0a0aa; --text-muted:#666670;
+      --good:#34d399; --warn:#fb923c; --alert:#f43f5e;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Inter',sans-serif;background:var(--bg-page);color:var(--text-primary);min-height:100vh;}
+
+    /* ── Header ── */
+    .header{
+      background:linear-gradient(135deg,#000 0%,#080820 50%,#0a0a30 100%);
+      border-bottom:2px solid var(--wsc-yellow);
+      padding:20px 28px 18px;
+    }
+    .header-inner{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+    .header-left{display:flex;align-items:center;gap:14px;}
+    .pl-logo{height:54px;width:auto;display:block;object-fit:contain;filter:brightness(0) invert(1);}
+    .pl-logo-fallback{
+      background:#37003c;border:2px solid #e3a8f5;
+      width:44px;height:54px;border-radius:8px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:13px;font-weight:900;color:#e3a8f5;flex-shrink:0;
+    }
+    .header h1{font-size:21px;font-weight:800;color:var(--wsc-yellow);letter-spacing:-0.3px;}
+    .header-sub{font-size:12px;color:var(--text-muted);margin-top:3px;}
+    .header-meta{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+    .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;}
+    .dot.yellow{background:var(--wsc-yellow);}
+    .dot.blue{background:var(--wsc-blue);}
+    .meta-pill{font-size:11px;color:var(--text-secondary);display:flex;align-items:center;}
+
+    /* ── Selector bars ── */
+    .selector-bar{
+      background:var(--bg-card);border-bottom:1px solid var(--border);
+      padding:12px 28px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    }
+    .selector-label{font-size:11px;color:var(--text-muted);font-weight:600;letter-spacing:.8px;text-transform:uppercase;margin-right:4px;}
+    .selector-divider{width:1px;height:20px;background:var(--border-light);margin:0 10px;flex-shrink:0;}
+    .cat-pill{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:6px 14px;border-radius:20px;cursor:pointer;
+      font-size:12px;font-weight:500;
+      background:var(--bg-elevated);border:1px solid var(--border-light);
+      color:var(--text-secondary);transition:all .18s;user-select:none;
+    }
+    .cat-pill:hover{border-color:var(--text-muted);color:var(--text-primary);}
+    .cat-pill.active{background:rgba(229,255,0,.1);border-color:var(--wsc-yellow);color:var(--wsc-yellow);}
+    .cat-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .country-select{
+      background:var(--bg-elevated);border:1px solid var(--border-light);
+      color:var(--text-secondary);font-size:12px;font-weight:500;font-family:inherit;
+      padding:5px 28px 5px 12px;border-radius:20px;cursor:pointer;
+      outline:none;appearance:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23666670' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat:no-repeat;background-position:right 10px center;
+      transition:all .18s;
+    }
+    .country-select:hover{border-color:var(--text-muted);color:var(--text-primary);}
+    .country-select.active{background-color:rgba(167,202,252,.1);border-color:var(--wsc-blue-light);color:var(--wsc-blue-light);}
+    .country-select option{background:var(--bg-card);color:var(--text-primary);}
+
+    /* ── KPI change badge ── */
+    .kpi-change{
+      display:inline-flex;align-items:center;gap:3px;
+      font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;margin-top:4px;
+    }
+    .kpi-change.up{background:rgba(52,211,153,.14);color:#34d399;}
+    .kpi-change.down{background:rgba(244,63,94,.14);color:#f43f5e;}
+    .kpi-change.neutral{background:rgba(160,160,170,.1);color:#a0a0aa;}
+
+    /* ── Main layout ── */
+    .main{padding:20px 28px 40px;}
+
+    /* ── KPI cards ── */
+    .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;}
+    .kpi-card{
+      background:var(--bg-card);border:1px solid var(--border);border-radius:12px;
+      padding:18px 22px;position:relative;overflow:hidden;
+    }
+    .kpi-card::before{
+      content:"";position:absolute;top:0;left:0;right:0;height:3px;
+      background:linear-gradient(90deg,var(--wsc-yellow),var(--wsc-blue));
+    }
+    .kpi-label{font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;}
+    .kpi-value{font-size:34px;font-weight:800;color:var(--wsc-yellow);line-height:1;}
+    .kpi-sub{font-size:11px;color:var(--text-secondary);margin-top:6px;}
+
+    /* ── Charts grid ── */
+    .charts-grid{display:grid;grid-template-columns:1.7fr 1fr;gap:16px;margin-bottom:16px;}
+    .chart-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;}
+    .card-title{font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:4px;}
+    .card-sub{font-size:11px;color:var(--text-muted);margin-bottom:14px;}
+    .chart-wrap{position:relative;height:220px;}
+
+    /* ── Top stories table ── */
+    .table-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:16px;}
+    .stories-table{width:100%;border-collapse:collapse;font-size:12px;}
+    .stories-table th{
+      font-size:10px;text-transform:uppercase;letter-spacing:.7px;
+      color:var(--text-muted);font-weight:600;
+      padding:0 10px 10px 10px;text-align:left;
+      border-bottom:1px solid var(--border);
+    }
+    .stories-table th:last-child,.stories-table td:last-child{text-align:right;}
+    .stories-table td{padding:9px 10px;border-bottom:1px solid #16161a;color:var(--text-secondary);}
+    .stories-table tr:last-child td{border-bottom:none;}
+    .stories-table tr:hover td{background:var(--bg-hover);color:var(--text-primary);}
+    .story-name{color:var(--text-primary);font-weight:500;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .cat-tag{
+      display:inline-block;font-size:9px;font-weight:700;letter-spacing:.7px;
+      text-transform:uppercase;padding:2px 7px;border-radius:10px;
+      background:rgba(45,81,255,.15);color:var(--wsc-blue-light);
+      margin-left:6px;
+    }
+    .views-bar-wrap{display:flex;align-items:center;gap:8px;}
+    .views-bar-bg{flex:1;min-width:60px;background:var(--bg-elevated);border-radius:3px;height:5px;overflow:hidden;}
+    .views-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--wsc-yellow),var(--wsc-blue));}
+    .views-num{color:var(--text-primary);font-weight:600;min-width:52px;text-align:right;}
+
+    /* ── Methodology ── */
+    .method{
+      background:var(--bg-section);border:1px solid var(--border);border-radius:12px;
+      padding:16px 20px;font-size:11px;color:var(--text-muted);line-height:1.7;
+    }
+    .method strong{color:var(--text-secondary);}
+    .method a{color:var(--wsc-blue-light);text-decoration:none;}
+
+    @media(max-width:860px){
+      .kpi-row{grid-template-columns:1fr 1fr;}
+      .charts-grid{grid-template-columns:1fr;}
+    }
+    @media(max-width:540px){
+      .kpi-row{grid-template-columns:1fr;}
+      .main{padding:14px 14px 30px;}
+      .header{padding:16px 14px;}
+      .selector-bar{padding:10px 14px;}
+    }
+    /* ── Password gate ── */
+    #pw-gate{
+      position:fixed;inset:0;z-index:9999;
+      background:linear-gradient(135deg,#000 0%,#080820 50%,#0a0a30 100%);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .pw-box{
+      background:#111115;border:1px solid #2a2a34;border-radius:16px;
+      padding:40px 44px;width:360px;text-align:center;
+      box-shadow:0 24px 60px rgba(0,0,0,.8);
+    }
+    .pw-logo{height:60px;width:auto;margin-bottom:20px;filter:brightness(0) invert(1);}
+    .pw-title{font-size:18px;font-weight:700;color:#f0f0f2;margin-bottom:6px;}
+    .pw-sub{font-size:12px;color:#666670;margin-bottom:24px;}
+    .pw-input{
+      width:100%;padding:11px 16px;border-radius:10px;
+      background:#1c1c22;border:1px solid #2a2a34;color:#f0f0f2;
+      font-family:inherit;font-size:14px;outline:none;margin-bottom:12px;
+      transition:border-color .18s;box-sizing:border-box;text-align:center;
+      letter-spacing:2px;
+    }
+    .pw-input:focus{border-color:#e5ff00;}
+    .pw-btn{
+      width:100%;padding:11px;border-radius:10px;border:none;cursor:pointer;
+      background:#e5ff00;color:#000;font-weight:700;font-size:14px;
+      font-family:inherit;transition:opacity .18s;
+    }
+    .pw-btn:hover{opacity:.88;}
+    .pw-error{font-size:12px;color:#f43f5e;margin-top:10px;min-height:16px;}
+  </style>
+</head>
+<body>
+
+<!-- ── Password gate ── -->
+<div id="pw-gate">
+  <div class="pw-box">
+    <img src="https://upload.wikimedia.org/wikipedia/en/f/f2/Premier_League_Logo.svg"
+         class="pw-logo" alt="Premier League"
+         onerror="this.style.display='none'">
+    <div class="pw-title">Story Analytics</div>
+    <div class="pw-sub">Enter the access password to continue</div>
+    <input id="pw-input" type="password" class="pw-input" placeholder="Password" autofocus>
+    <button class="pw-btn" onclick="checkPw()">Unlock Dashboard</button>
+    <div class="pw-error" id="pw-error"></div>
+  </div>
+</div>
+<script>
+(function(){
+  if(sessionStorage.getItem('pw_ok')==='1'){
+    document.getElementById('pw-gate').style.display='none';
+  }
+  document.getElementById('pw-input').addEventListener('keydown',function(e){
+    if(e.key==='Enter') checkPw();
+  });
+})();
+function checkPw(){
+  const v=document.getElementById('pw-input').value.trim().toUpperCase();
+  if(v==='WSCSPORTS'){
+    sessionStorage.setItem('pw_ok','1');
+    document.getElementById('pw-gate').style.display='none';
+  } else {
+    document.getElementById('pw-error').textContent='Incorrect password. Try again.';
+    document.getElementById('pw-input').value='';
+    document.getElementById('pw-input').focus();
+  }
+}
+</script>
+
+<!-- ── Header ── -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-left">
+      <img src="https://upload.wikimedia.org/wikipedia/en/f/f2/Premier_League_Logo.svg"
+           class="pl-logo" alt="Premier League"
+           onerror="this.style.display='none';document.getElementById('pl-fallback').style.display='flex'">
+      <div id="pl-fallback" class="pl-logo-fallback" style="display:none">PL</div>
+      <div>
+        <h1>Story Analytics Dashboard</h1>
+        <div class="header-sub">Jan 1 – May 17, 2026 &nbsp;·&nbsp; Application ID: 67601cdf3113a9e0847bf61d</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="meta-pill"><span class="dot yellow"></span>941 Stories</span>
+      <span class="meta-pill"><span class="dot blue"></span>60-day trend</span>
+      <span class="meta-pill" style="color:#666670">Generated: May 17, 2026</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── Selector bar (category + country) ── -->
+<div class="selector-bar">
+  <span class="selector-label">Story Category</span>
+  <div id="catPills"></div>
+  <div class="selector-divider"></div>
+  <span class="selector-label">Country</span>
+  <select id="countrySelect" class="country-select"></select>
+</div>
+
+<!-- ── Main ── -->
+<div class="main">
+
+  <!-- KPIs -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Stories Created</div>
+      <div class="kpi-value" id="kpi-stories">—</div>
+      <div class="kpi-change neutral" id="kpi-stories-change" style="display:none">—</div>
+      <div class="kpi-sub" id="kpi-stories-sub"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Story Views</div>
+      <div class="kpi-value" id="kpi-views">—</div>
+      <div class="kpi-change neutral" id="kpi-views-change" style="display:none">—</div>
+      <div class="kpi-sub" id="kpi-views-sub"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total CTA Clicks</div>
+      <div class="kpi-value" id="kpi-cta">—</div>
+      <div class="kpi-change neutral" id="kpi-cta-change" style="display:none">—</div>
+      <div class="kpi-sub" id="kpi-cta-sub"></div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="card-title">Daily Story Views</div>
+      <div class="card-sub">Last 60 days — Mar 19 to May 17, 2026 (live data)</div>
+      <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="card-title" id="barTitle">Top 10 Stories by Views</div>
+      <div class="card-sub" id="barSub">Selected category</div>
+      <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top stories table -->
+  <div class="table-card">
+    <div class="card-title" id="tableTitle">Top 20 Stories</div>
+    <div class="card-sub" style="margin-bottom:12px;" id="tableSub">Ranked by story views</div>
+    <table class="stories-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Story</th>
+          <th>Date</th>
+          <th>Story Views</th>
+          <th>CTA Clicks</th>
+          <th>CTR</th>
+        </tr>
+      </thead>
+      <tbody id="storyRows"></tbody>
+    </table>
+  </div>
+
+  <!-- Methodology -->
+  <div class="method">
+    <strong>Data Sources</strong> &nbsp;·&nbsp;
+    <strong>Story KPIs</strong>: <code>WSC_PROD.CUSTOM_GSS.F_PER_STORY_SUMMARY</code> — 941 stories, Jan 1–Dec 31 2026 &nbsp;·&nbsp;
+    <strong>Daily Trend</strong>: <code>WSC_PROD.CUSTOM_GSS.F_STORYVIEWS_P60D</code> — 60 rolling days &nbsp;·&nbsp;
+    <strong>Category Selector</strong>: Stories classified by content name pattern (Live Match = "Vs." ; Post-Game / Pre-Game = name suffix ; Editorial = weekly awards, fixtures, votes, stats ; News = all other) &nbsp;·&nbsp;
+    <strong>Note</strong>: May 17 daily views are partial (day in progress). &nbsp;·&nbsp; Query date: May 17, 2026.
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// REAL DATA — Snowflake queries run 2026-05-17
+// ─────────────────────────────────────────────────────────────────────────────
+
+// F_STORYVIEWS_P60D  →  [date_MMDD, views]
+const P60D = [
+  ["03-19",1903542],["03-20",2230371],["03-21",2973983],["03-22",3964724],
+  ["03-23",1263416],["03-24",460487],["03-25",575822],["03-26",805393],
+  ["03-27",1514873],["03-28",2075478],["03-29",1993856],["03-30",492753],
+  ["03-31",479032],["04-01",649311],["04-02",787934],["04-03",1388445],
+  ["04-04",3097575],["04-05",2639540],["04-06",1178765],["04-07",1277399],
+  ["04-08",1491370],["04-09",910671],["04-10",1629431],["04-11",3181475],
+  ["04-12",2561583],["04-13",850350],["04-14",1443642],["04-15",2611628],
+  ["04-16",964156],["04-17",1126883],["04-18",2778939],["04-19",3622014],
+  ["04-20",1049886],["04-21",1278191],["04-22",1486864],["04-23",1111860],
+  ["04-24",1654069],["04-25",3647202],["04-26",2604815],["04-27",1073675],
+  ["04-28",1526007],["04-29",1706334],["04-30",1377921],["05-01",1582451],
+  ["05-02",3239087],["05-03",4728396],["05-04",1786769],["05-05",1077357],
+  ["05-06",2487664],["05-07",1083306],["05-08",1409249],["05-09",3412199],
+  ["05-10",4111915],["05-11",1243292],["05-12",1054525],["05-13",1435134],
+  ["05-14",1518496],["05-15",1966815],["05-16",2573267],["05-17",40482]
+];
+
+// F_PER_STORY_SUMMARY  →  [date_MMDD, views, ctaClicks, name]
+// 941 stories, Jan–May 2026
+const STORIES = [
+["05-16",12023,1194,"FA Cup final 🏆"],
+["05-15",20102,1897,"Aston Villa Vs. Liverpool, 15-05-2026"],
+["05-15",19446,1163,"New kits 🆕👕"],
+["05-15",16106,187,"Aston Villa Vs. Liverpool, 15-05-2026, Post-Game"],
+["05-15",6546,48,"Man City win FA Youth Cup 🏆"],
+["05-15",5953,0,"Justin Rose arrives at PGA Championship in a Chelsea top ⛳🔵"],
+["05-15",4871,135,"'Decided soon' - Carrick on his Man Utd future 🔴"],
+["05-15",652,0,"Chelsea Vs. Tottenham Hotspur, 19-05-2026, Pre-Game"],
+["05-15",461,0,"AFC Bournemouth Vs. Manchester City, 19-05-2026, Pre-Game"],
+["05-15",1,0,"GW 37 Live"],
+["05-14",151198,83386,"VOTE NOW 🌟"],
+["05-14",28470,16279,"VOTE: Bruno Fernandes, Man Utd"],
+["05-14",26363,6232,"VOTE: Declan Rice, Arsenal"],
+["05-14",19301,3305,"VOTE: David Raya, Arsenal"],
+["05-14",18018,1327,"VOTE: Igor Thiago, Brentford"],
+["05-14",17010,1090,"VOTE: Antoine Semenyo, Man City"],
+["05-14",15929,2104,"VOTE: Erling Haaland, Man City"],
+["05-14",14246,1080,"VOTE: Gabriel, Arsenal"],
+["05-14",12510,443,"VOTE: Morgan Gibbs-White, Forest"],
+["05-14",11544,124,"Behind the scenes of Man Utd's new kit launch 👕"],
+["05-14",10708,131,"Foden REACTS to his BACKHEEL assist 🔥🔥"],
+["05-14",5675,150,"Arsenal Vs. Burnley, 18-05-2026, Pre-Game"],
+["05-13",20771,2130,"Manchester City Vs. Crystal Palace, 13-05-2026"],
+["05-13",12163,25,"Everton train in CRAZY rain 🌧️😮"],
+["05-13",11507,120,"Casemiro's Man Utd goodbye message ❤️😢 Via Rio Ferdinand Presents"],
+["05-13",11306,95,"Manchester City Vs. Crystal Palace, 13-05-2026, Post-Game"],
+["05-13",10344,344,"Manchester United Vs. Nottingham Forest, 17-05-2026, Pre-Game"],
+["05-13",10162,4,"NBA star rocks COLD Kevin De Bruyne shirt 🥶"],
+["05-13",7058,38,"Newcastle Vs. West Ham, 17-05-2026, Pre-Game"],
+["05-13",4221,36,"Everton Vs. Sunderland, 17-05-2026, Pre-Game"],
+["05-13",3979,8,"Brentford Vs. Crystal Palace, 17-05-2026, Pre-Game"],
+["05-13",3325,9,"Leeds United Vs. Brighton and Hove Albion, 17-05-2026, Pre-Game"],
+["05-13",2936,6,"Wolverhampton Vs. Fulham, 17-05-2026, Pre-Game"],
+["05-13",5,0,"GW 37 Preview"],
+["05-13",4,0,"GW 36 Review"],
+["05-12",28966,5375,"Raya WINS🌟"],
+["05-12",22684,282,"Best MW36 goals ⚽"],
+["05-12",14145,1274,"Team of the Week 🤩"],
+["05-12",8996,488,"He reminds me of Gareth Bale - Defoe's BIG claim on Rayan 🍒"],
+["05-12",3526,48,"Best MW36 saves 🧤"],
+["05-11",32674,1140,"MW37 fixtures 🤝"],
+["05-11",21763,355,"Youth awards 🏆"],
+["05-11",17393,1428,"Tottenham Hotspur Vs. Leeds United, 11-05-2026"],
+["05-11",12612,440,"Aston Villa Vs. Liverpool, 15-05-2026, Pre-Game"],
+["05-11",10431,109,"Tottenham Hotspur Vs. Leeds United, 11-05-2026, Post-Game"],
+["05-10",59899,6346,"West Ham Vs. Arsenal, 10-05-2026"],
+["05-10",31396,784,"West Ham Vs. Arsenal, 10-05-2026, Post-Game"],
+["05-10",21305,113,"Burnley Vs. Aston Villa, 10-05-2026, Post-Game"],
+["05-10",13558,157,"Sunday's goals ⚽, 10-05-2026"],
+["05-10",13368,51,"Nottingham Forest Vs. Newcastle, 10-05-2026, Post-Game"],
+["05-10",12575,625,"Crystal Palace Vs. Everton, 10-05-2026"],
+["05-10",11494,47,"Crystal Palace Vs. Everton, 10-05-2026, Post-Game"],
+["05-10",9006,747,"Burnley Vs. Aston Villa, 10-05-2026"],
+["05-10",8707,0,"Eden Hazard spotted at NBA playoffs 🏀"],
+["05-10",7662,479,"Nottingham Forest Vs. Newcastle, 10-05-2026"],
+["05-09",41099,5469,"Liverpool Vs. Chelsea, 09-05-2026"],
+["05-09",27771,3693,"Sunderland Vs. Manchester United, 09-05-2026"],
+["05-09",26162,2966,"Manchester City Vs. Brentford, 09-05-2026"],
+["05-09",21010,375,"Manchester City Vs. Brentford, 09-05-2026, Post-Game"],
+["05-09",19017,465,"Liverpool Vs. Chelsea, 09-05-2026, Post-Game"],
+["05-09",18875,810,"Manchester City Vs. Crystal Palace, 13-05-2026, Pre-Game"],
+["05-09",14330,191,"Sunderland Vs. Manchester United, 09-05-2026, Post-Game"],
+["05-09",14213,167,"Brighton and Hove Albion Vs. Wolverhampton, 09-05-2026, Post-Game"],
+["05-09",12965,84,"Fulham Vs. AFC Bournemouth, 09-05-2026, Post-Game"],
+["05-09",11843,461,"Fulham Vs. AFC Bournemouth, 09-05-2026"],
+["05-09",9870,122,"Saturday's goals ⚽️, 09-05-2026"],
+["05-09",9827,390,"Brighton and Hove Albion Vs. Wolverhampton, 09-05-2026"],
+["05-09",4,0,"GW 36 Live"],
+["05-08",82662,12752,"WIN Wilson shirt 🤩"],
+["05-08",15609,141,"Man City stars farewell party for Stones and Silva 🎊"],
+["05-08",13785,88,"THREE PL clubs in European finals 🏆"],
+["05-07",18068,415,"Tottenham Hotspur Vs. Leeds United, 11-05-2026, Pre-Game"],
+["05-07",8204,145,"Award winners 🏆"],
+["05-07",1,0,"GW 36 Preview"],
+["05-06",21843,782,"West Ham Vs. Arsenal, 10-05-2026, Pre-Game"],
+["05-06",10088,93,"Burnley Vs. Aston Villa, 10-05-2026, Pre-Game"],
+["05-06",7215,109,"Nottingham Forest Vs. Newcastle, 10-05-2026, Pre-Game"],
+["05-06",6851,80,"Crystal Palace Vs. Everton, 10-05-2026, Pre-Game"],
+["05-06",4698,34,"Best MW35 saves 🧤"],
+["05-05",54068,3881,"MW36 fixtures 🤝"],
+["05-05",25598,3520,"Mainoo WINS🌟"],
+["05-05",13666,558,"Liverpool Vs. Chelsea, 09-05-2026, Pre-Game"],
+["05-05",11964,354,"Sunderland Vs. Manchester United, 09-05-2026, Pre-Game"],
+["05-05",8989,254,"Manchester City Vs. Brentford, 09-05-2026, Pre-Game"],
+["05-05",7979,86,"Brighton and Hove Albion Vs. Wolverhampton, 09-05-2026, Pre-Game"],
+["05-05",7887,521,"Team of the Week 🤩"],
+["05-05",7860,115,"Best MW35 goals ⚽️"],
+["05-05",4432,46,"Fulham Vs. AFC Bournemouth, 09-05-2026, Pre-Game"],
+["05-04",153761,9635,"Title race ⚔️"],
+["05-04",62211,1041,"Everton Vs. Manchester City, 04-05-2026, Post-Game"],
+["05-04",43553,341,"Chelsea Vs. Nottingham Forest, 04-05-2026, Post-Game"],
+["05-04",39516,3489,"Everton Vs. Manchester City, 04-05-2026"],
+["05-04",25967,55,"Usain Bolt does the Cunha surf 🏄😂"],
+["05-04",22054,1976,"Chelsea Vs. Nottingham Forest, 04-05-2026"],
+["05-04",21228,62,"Coventry and Ipswich have promotion parties 🎉🏆"],
+["05-04",20308,238,"Gibbs-White shares GRUESOME injury update 🤕"],
+["05-04",12579,204,"Owen: It's Arsenal's title now 🏆"],
+["05-04",6464,60,"Arsenal prepare for UCL semi-final second leg 🏆"],
+["05-04",2409,13,"Monday's goals ⚽, 04-05-2026"],
+["05-04",1,0,"GW 35 Review"],
+["05-03",79488,8858,"Manchester United Vs. Liverpool, 03-05-2026"],
+["05-03",53968,1319,"Manchester United Vs. Liverpool, 03-05-2026, Post-Game"],
+["05-03",41395,298,"Aston Villa Vs. Tottenham Hotspur, 03-05-2026, Post-Game"],
+["05-03",26255,87,"AFC Bournemouth Vs. Crystal Palace, 03-05-2026, Post-Game"],
+["05-03",21580,1095,"AFC Bournemouth Vs. Crystal Palace, 03-05-2026"],
+["05-03",17701,1418,"Aston Villa Vs. Tottenham Hotspur, 03-05-2026"],
+["05-03",6349,44,"Sunday's goals ⚽️, 03-05-2026"],
+["05-02",27092,3835,"Arsenal Vs. Fulham, 02-05-2026"],
+["05-02",25492,461,"Arsenal Vs. Fulham, 02-05-2026, Post-Game"],
+["05-02",24611,317,"Ipswich promoted"],
+["05-02",23159,572,"Saka stars 🌟"],
+["05-02",15798,57,"Brentford Vs. West Ham, 02-05-2026, Post-Game"],
+["05-02",13789,59,"Newcastle Vs. Brighton and Hove Albion, 02-05-2026, Post-Game"],
+["05-02",12462,938,"Newcastle Vs. Brighton and Hove Albion, 02-05-2026"],
+["05-02",11710,39,"Wolverhampton Vs. Sunderland, 02-05-2026, Post-Game"],
+["05-02",9536,716,"Brentford Vs. West Ham, 02-05-2026"],
+["05-02",8501,72,"Saturday's goals ⚽️, 02-05-2026"],
+["05-02",6792,420,"Wolverhampton Vs. Sunderland, 02-05-2026"],
+["05-01",17069,85,"Brighton train with an MMA fighter! 🥊😮"],
+["05-01",16560,154,"Leeds United Vs. Burnley, 01-05-2026, Post-Game"],
+["05-01",7677,623,"Leeds United Vs. Burnley, 01-05-2026"],
+["05-01",631,62,"Guinness - A Lovely Day: Episode 7"],
+["05-01",1,0,"GW 35 Live"],
+["04-30",75449,19412,"VOTE NOW! ⬆️"],
+["04-30",27233,4726,"Play Games 😃"],
+["04-30",23956,1019,"Mainoo new deal ❤️"],
+["04-30",21874,919,"Everton Vs. Manchester City, 04-05-2026, Pre-Game"],
+["04-30",15482,157,"Ashley Young to retire 📰"],
+["04-30",13535,245,"Man Utd's Kobbie Mainoo announcement ❤️"],
+["04-30",11265,443,"Chelsea Vs. Nottingham Forest, 04-05-2026, Pre-Game"],
+["04-29",26159,212,"Pep reveals why he went to Stockport v Port Vale 😄"],
+["04-29",24870,1105,"Manchester United Vs. Liverpool, 03-05-2026, Pre-Game"],
+["04-29",20300,425,"Aston Villa Vs. Tottenham Hotspur, 03-05-2026, Pre-Game"],
+["04-29",13585,47,"Man Utd players meet fans as part of Dream Day ❤️"],
+["04-29",11048,49,"Jack Grealish surprises Special Olympics athletes 💙"],
+["04-29",9347,511,"PL stars REACT to PSG 5-4 Bayern Munich 🤩📲"],
+["04-29",5666,44,"Best MW34 saves 🧤"],
+["04-29",4892,53,"AFC Bournemouth Vs. Crystal Palace, 03-05-2026, Pre-Game"],
+["04-29",3,0,"GW 35 Preview"],
+["04-28",11827,171,"Best MW34 goals ⚽️"],
+["04-28",11784,1289,"CASEMIRO WINS 🌟"],
+["04-28",11321,403,"Team of the Week 🤩"],
+["04-28",7228,342,"Arsenal Vs. Fulham, 02-05-2026, Pre-Game"],
+["04-28",3977,53,"Newcastle Vs. Brighton and Hove Albion, 02-05-2026, Pre-Game"],
+["04-28",3700,53,"Brentford Vs. West Ham, 02-05-2026, Pre-Game"],
+["04-28",2850,29,"Wolverhampton Vs. Sunderland, 02-05-2026, Pre-Game"],
+["04-27",27258,3325,"Manchester United Vs. Brentford, 27-04-2026"],
+["04-27",18563,901,"Stones to leave City"],
+["04-27",15411,216,"Manchester United Vs. Brentford, 27-04-2026, Post-Game"],
+["04-27",3542,115,"Leeds United Vs. Burnley, 01-05-2026, Pre-Game"],
+["04-27",3406,41,"Monday's goals ⚽️, 27-04-2026"],
+["04-27",8,0,"GW 34 Review"],
+["04-26",44354,1666,"MW35 fixtures 🤝"],
+["04-25",34796,4917,"Arsenal Vs. Newcastle, 25-04-2026"],
+["04-25",27337,2887,"Liverpool Vs. Crystal Palace, 25-04-2026"],
+["04-25",23299,271,"Liverpool Vs. Crystal Palace, 25-04-2026, Post-Game"],
+["04-25",21851,391,"Arsenal Vs. Newcastle, 25-04-2026, Post-Game"],
+["04-25",20281,197,"Anne Hathaway shares how she fell in love with Arsenal ❤️"],
+["04-25",20188,1422,"Wolverhampton Vs. Tottenham Hotspur, 25-04-2026"],
+["04-25",18664,950,"West Ham Vs. Everton, 25-04-2026"],
+["04-25",17073,277,"Saturday's goals ⚽️, 25-04-2026"],
+["04-25",16222,1446,"Fulham Vs. Aston Villa, 25-04-2026"],
+["04-25",14667,89,"Wolverhampton Vs. Tottenham Hotspur, 25-04-2026, Post-Game"],
+["04-25",12252,80,"West Ham Vs. Everton, 25-04-2026, Post-Game"],
+["04-25",11149,92,"Fulham Vs. Aston Villa, 25-04-2026, Post-Game"],
+["04-24",22302,289,"Sunderland Vs. Nottingham Forest, 24-04-2026, Post-Game"],
+["04-24",17568,940,"Pundits predict end-of-season awards 🏆"],
+["04-24",17282,164,"Kobbie Mainoo celebrates birthday in style 😎"],
+["04-24",17128,154,"O'Nien meets 93yo Sunderland supporter, Rosemary ❤️"],
+["04-24",14377,111,"LeBron James signs his own PL trading card ✍️🏀"],
+["04-24",12304,269,"BIG Bukayo Saka injury update 👁️"],
+["04-24",8791,591,"Sunderland Vs. Nottingham Forest, 24-04-2026"],
+["04-24",2,0,"GW 34 Live"],
+["04-23",24612,1151,"Manchester United Vs. Brentford, 27-04-2026, Pre-Game"],
+["04-23",9245,448,"Arsenal Vs. Newcastle, 25-04-2026, Pre-Game"],
+["04-23",7984,226,"Liverpool Vs. Crystal Palace, 25-04-2026, Pre-Game"],
+["04-23",6142,92,"Fulham Vs. Aston Villa, 25-04-2026, Pre-Game"],
+["04-23",5651,107,"Wolverhampton Vs. Tottenham Hotspur, 25-04-2026, Pre-Game"],
+["04-23",5156,23,"West Ham Vs. Everton, 25-04-2026, Pre-Game"],
+["04-23",5137,175,"Team of the Week 🤩"],
+["04-23",4627,150,"Sunderland Vs. Nottingham Forest, 24-04-2026, Pre-Game"],
+["04-22",38182,1921,"Rosenior leaves 🔵"],
+["04-22",31682,2780,"Burnley Vs. Manchester City, 22-04-2026"],
+["04-22",14753,529,"AFC Bournemouth Vs. Leeds United, 22-04-2026"],
+["04-22",10888,1530,"MGW WINS 🌟"],
+["04-22",8936,137,"Burnley Vs. Manchester City, 22-04-2026, Post-Game"],
+["04-22",7177,71,"Wednesday goals ⚽️, 22-04-2026"],
+["04-22",5363,26,"AFC Bournemouth Vs. Leeds United, 22-04-2026, Post-Game"],
+["04-22",2,0,"GW 33 Review"],
+["04-21",188785,31460,"Cherki GIVEAWAY"],
+["04-21",15025,165,"Brighton and Hove Albion Vs. Chelsea, 21-04-2026, Post-Game"],
+["04-21",11381,1125,"Brighton and Hove Albion Vs. Chelsea, 21-04-2026"],
+["04-21",174,0,"Arsenal Vs. Newcastle, 25-04-2026, Pre-Game"],
+["04-21",88,0,"Liverpool Vs. Crystal Palace, 25-04-2026, Pre-Game"],
+["04-21",84,0,"Wolverhampton Vs. Tottenham Hotspur, 25-04-2026, Pre-Game"],
+["04-21",63,0,"West Ham Vs. Everton, 25-04-2026, Pre-Game"],
+["04-21",61,0,"Fulham Vs. Aston Villa, 25-04-2026, Pre-Game"],
+["04-20",31710,2140,"Midweek fixtures 🤝"],
+["04-20",8530,75,"Crystal Palace Vs. West Ham, 20-04-2026, Post-Game"],
+["04-20",6606,642,"Crystal Palace Vs. West Ham, 20-04-2026"],
+["04-20",35,0,"Sunderland Vs. Nottingham Forest, 24-04-2026, Pre-Game"],
+["04-19",78345,11133,"Manchester City Vs. Arsenal, 19-04-2026"],
+["04-19",26616,2546,"Everton Vs. Liverpool, 19-04-2026"],
+["04-19",25246,838,"Manchester City Vs. Arsenal, 19-04-2026, Post-Game"],
+["04-19",19496,179,"Everton Vs. Liverpool, 19-04-2026, Post-Game"],
+["04-19",18326,609,"Nottingham Forest Vs. Burnley, 19-04-2026"],
+["04-19",14074,72,"Nottingham Forest Vs. Burnley, 19-04-2026, Post-Game"],
+["04-19",13574,789,"Aston Villa Vs. Sunderland, 19-04-2026"],
+["04-19",13290,72,"Aston Villa Vs. Sunderland, 19-04-2026, Post-Game"],
+["04-19",10715,140,"Sunday's goals ⚽️, 19-04-2026"],
+["04-19",9168,140,"Burnley Vs. Manchester City, 22-04-2026, Pre-Game"],
+["04-19",5261,20,"AFC Bournemouth Vs. Leeds United, 22-04-2026, Pre-Game"],
+["04-18",39893,6334,"Chelsea Vs. Manchester United, 18-04-2026"],
+["04-18",23793,613,"Tottenham Hotspur Vs. Brighton and Hove Albion, 18-04-2026"],
+["04-18",23088,509,"Chelsea Vs. Manchester United, 18-04-2026, Post-Game"],
+["04-18",15792,124,"Tottenham Hotspur Vs. Brighton and Hove Albion, 18-04-2026, Post-Game"],
+["04-18",13186,105,"Leeds United Vs. Wolverhampton, 18-04-2026, Post-Game"],
+["04-18",12739,898,"Leeds United Vs. Wolverhampton, 18-04-2026"],
+["04-18",12270,167,"Saturday's goals ⚽️, 18-04-2026"],
+["04-18",11584,1131,"Brentford Vs. Fulham, 18-04-2026"],
+["04-18",10805,50,"Newcastle Vs. AFC Bournemouth, 18-04-2026, Post-Game"],
+["04-18",10333,1271,"Newcastle Vs. AFC Bournemouth, 18-04-2026"],
+["04-18",7821,62,"Brentford Vs. Fulham, 18-04-2026, Post-Game"],
+["04-18",7757,336,"Brighton and Hove Albion Vs. Chelsea, 21-04-2026, Pre-Game"],
+["04-18",4,0,"GW 33 Live"],
+["04-17",16308,738,"Haaland's Snapchat FUN 🤣"],
+["04-17",13463,1023,"Pundits predict the Top Six 🤔"],
+["04-17",12667,262,"MW34 fixtures 🤝"],
+["04-17",11369,51,"Watkins reaches 100 Aston Villa goals 💯"],
+["04-17",7795,122,"Pep debuts his OWN clothing line 👕👀"],
+["04-16",7791,115,"Crystal Palace Vs. West Ham, 20-04-2026, Pre-Game"],
+["04-16",1,0,"GW 33 Preview"],
+["04-15",60534,4259,"Manchester City Vs. Arsenal, 19-04-2026, Pre-Game"],
+["04-15",7963,180,"Everton Vs. Liverpool, 19-04-2026, Pre-Game"],
+["04-15",7192,64,"Aston Villa Vs. Sunderland, 19-04-2026, Pre-Game"],
+["04-15",4214,50,"Nottingham Forest Vs. Burnley, 19-04-2026, Pre-Game"],
+["04-14",105220,24924,"Predict the table ⬆️"],
+["04-14",23991,3534,"CHERKI WINS 🌟"],
+["04-14",12986,678,"Chelsea Vs. Manchester United, 18-04-2026, Pre-Game"],
+["04-14",12795,214,"Team of the Week 🤩"],
+["04-14",11948,292,"Silva to leave City"],
+["04-14",9416,120,"MW32 best goals ⚽️"],
+["04-14",6632,59,"MW32 best saves 🧤"],
+["04-14",4344,78,"Tottenham Hotspur Vs. Brighton and Hove Albion, 18-04-2026, Pre-Game"],
+["04-14",3803,78,"Newcastle Vs. AFC Bournemouth, 18-04-2026, Pre-Game"],
+["04-14",3627,78,"Leeds United Vs. Wolverhampton, 18-04-2026, Pre-Game"],
+["04-14",2622,50,"Brentford Vs. Fulham, 18-04-2026, Pre-Game"],
+["04-13",62471,3152,"MW33 fixtures 🤝"],
+["04-13",30160,3990,"Manchester United Vs. Leeds United, 13-04-2026"],
+["04-13",19447,255,"Manchester United Vs. Leeds United, 13-04-2026, Post-Game"],
+["04-13",7,0,"GW 32 Review"],
+["04-12",30201,652,"Chelsea Vs. Manchester City, 12-04-2026, Post-Game"],
+["04-12",28506,3899,"Chelsea Vs. Manchester City, 12-04-2026"],
+["04-12",17385,394,"Sunderland Vs. Tottenham Hotspur, 12-04-2026"],
+["04-12",12612,107,"Sunday's goals ⚽, 12-04-2026"],
+["04-12",12372,776,"Crystal Palace Vs. Newcastle, 12-04-2026"],
+["04-12",12112,57,"Nottingham Forest Vs. Aston Villa, 12-04-2026, Post-Game"],
+["04-12",10583,41,"Sunderland Vs. Tottenham Hotspur, 12-04-2026, Post-Game"],
+["04-12",9972,48,"Crystal Palace Vs. Newcastle, 12-04-2026, Post-Game"],
+["04-12",9388,728,"Nottingham Forest Vs. Aston Villa, 12-04-2026"],
+["04-11",41210,5116,"Arsenal Vs. AFC Bournemouth, 11-04-2026"],
+["04-11",23464,296,"Liverpool Vs. Fulham, 11-04-2026, Post-Game"],
+["04-11",21895,291,"Arsenal Vs. AFC Bournemouth, 11-04-2026, Post-Game"],
+["04-11",18803,2135,"Liverpool Vs. Fulham, 11-04-2026"],
+["04-11",13907,237,"Saturday's goals ⚽️, 11-04-2026"],
+["04-11",12802,43,"Burnley Vs. Brighton and Hove Albion, 11-04-2026, Post-Game"],
+["04-11",11617,73,"Brentford Vs. Everton, 11-04-2026, Post-Game"],
+["04-11",8540,743,"Brentford Vs. Everton, 11-04-2026"],
+["04-11",8192,432,"Burnley Vs. Brighton and Hove Albion, 11-04-2026"],
+["04-10",19161,176,"West Ham Vs. Wolverhampton, 10-04-2026, Post-Game"],
+["04-10",11798,88,"Friday's goals ⚽️, 10-04-2026"],
+["04-10",10036,918,"West Ham Vs. Wolverhampton, 10-04-2026"],
+["04-10",3,0,"GW 32 Live"],
+["04-09",56742,7465,"Rogers GIVEAWAY"],
+["04-09",17877,1386,"Manchester United Vs. Leeds United, 13-04-2026, Pre-Game"],
+["04-09",9951,291,"Robertson to leave 🔴"],
+["04-08",38898,2323,"The Run In 👊"],
+["04-08",18922,1746,"Chelsea Vs. Manchester City, 12-04-2026, Pre-Game"],
+["04-08",14060,130,"Maddison training after ACL injury 💪"],
+["04-08",7284,125,"Sunderland Vs. Tottenham Hotspur, 12-04-2026, Pre-Game"],
+["04-08",6388,57,"Nottingham Forest Vs. Aston Villa, 12-04-2026, Pre-Game"],
+["04-08",5492,63,"Crystal Palace Vs. Newcastle, 12-04-2026, Pre-Game"],
+["04-08",7,0,"GW 32 Preview"],
+["04-07",24111,904,"Maguire renews ✍️"],
+["04-07",20660,196,"Ramsey retires"],
+["04-07",7259,327,"Arsenal Vs. AFC Bournemouth, 11-04-2026, Pre-Game"],
+["04-07",6991,227,"Liverpool Vs. Fulham, 11-04-2026, Pre-Game"],
+["04-07",4798,73,"Brentford Vs. Everton, 11-04-2026, Pre-Game"],
+["04-07",3464,27,"Burnley Vs. Brighton and Hove Albion, 11-04-2026, Pre-Game"],
+["04-06",8540,245,"West Ham Vs. Wolverhampton, 10-04-2026, Pre-Game"],
+["04-04",20905,895,"Trippier to leave ⚫️"],
+["04-03",28902,771,"Bruno eyes RECORD 👀"],
+["04-03",25383,597,"Award winners 🏆"],
+["04-03",18651,335,"Bruno nears RECORD 👀"],
+["04-03",18138,74,"PL stars spotted at NBA games 🏀"],
+["04-03",13112,100,"De Zerbi's first Spurs training session 👀"],
+["04-03",1157,7,"Guinness - A Lovely Day: The Alternate Derby"],
+["04-02",36557,5926,"Team of 2025/26 🤩"],
+["04-02",9033,537,"Slot: Salah will leave as a legend 👑"],
+["04-02",6806,75,"De Zerbi's first words as Spurs head coach 🗣️"],
+["04-01",13254,1463,"Bruno Fernandes"],
+["04-01",12331,981,"Gabriel"],
+["04-01",9160,216,"James Garner"],
+["04-01",7341,149,"Jordan Pickford"],
+["04-01",6708,149,"Nico O'Reilly"],
+["04-01",5978,46,"Marc Guehi"],
+["04-01",5651,102,"Rayan Cherki"],
+["04-01",5403,107,"David Raya"],
+["04-01",4919,68,"Antoine Semenyo"],
+["04-01",4710,232,"Dominik Szoboszlai"],
+["04-01",4555,110,"Declan Rice"],
+["04-01",4446,41,"Igor Thiago"],
+["04-01",4013,37,"Danny Welbeck"],
+["04-01",3990,33,"Elliot Anderson"],
+["04-01",3976,155,"Erling Haaland"],
+["04-01",3748,53,"Harry Wilson"],
+["04-01",3743,100,"Joao Pedro"],
+["04-01",3668,52,"William Saliba"],
+["03-31",26361,888,"De Zerbi to Spurs ⚪"],
+["03-31",19331,168,"Best 25/26 skills 💫"],
+["03-31",15059,196,"Best 25/26 goals ⚽️"],
+["03-31",13805,99,"Best saves of 25/26 🧤"],
+["03-30",214838,12740,"Unlock The Archive ⏪"],
+["03-29",25014,1168,"Tudor departs"],
+["03-29",23133,1059,"LFC legends match 🔴"],
+["03-28",45031,1524,"MW32 fixtures 🤝"],
+["03-28",29794,589,"International duty 🌍"],
+["03-28",19900,2795,"Who is the best forward in PL history?"],
+["03-27",24887,3462,"PL's best forward?"],
+["03-27",3862,39,"Guinness: A Lovely Day - Remarkable Female Fans"],
+["03-26",51999,18709,"VOTE NOW 🏆"],
+["03-24",104550,7662,"Salah to leave 🔴"],
+["03-24",22940,212,"Players arrive for international duty in style 🔥👕"],
+["03-24",18981,156,"MW31 best saves 🧤"],
+["03-23",70018,4157,"Beto WINS🌟"],
+["03-23",43821,3149,"Team of the Week 🤩"],
+["03-23",37845,415,"MW31 best goals ⚽️"],
+["03-23",12487,76,"MW31 stats 📊"],
+["03-22",61448,4659,"EFL Cup final 🏆"],
+["03-22",28396,164,"Newcastle Vs. Sunderland, 22-03-2026, Post-Game"],
+["03-22",20130,230,"Sunderland extend UNBEATEN Tyne-Wear derby run 🔴"],
+["03-22",16000,1113,"Newcastle Vs. Sunderland, 22-03-2026"],
+["03-22",15942,1275,"Tottenham Hotspur Vs. Nottingham Forest, 22-03-2026"],
+["03-22",15447,90,"Aston Villa Vs. West Ham, 22-03-2026, Post-Game"],
+["03-22",14680,155,"Tottenham Hotspur Vs. Nottingham Forest, 22-03-2026, Post-Game"],
+["03-22",12659,401,"Aston Villa Vs. West Ham, 22-03-2026"],
+["03-22",10646,108,"Gordon scores in three straight matches for first time"],
+["03-22",8868,92,"Everton make history at Hill Dickinson Stadium 🏟️"],
+["03-22",7592,56,"Sunday's goals ⚽️, 22-03-2026"],
+["03-22",9,0,"GW 31 Review"],
+["03-21",34804,3320,"Brighton and Hove Albion Vs. Liverpool, 21-03-2026"],
+["03-21",23068,305,"Brighton and Hove Albion Vs. Liverpool, 21-03-2026, Post-Game"],
+["03-21",19542,1970,"Everton Vs. Chelsea, 21-03-2026"],
+["03-21",18956,277,"Everton Vs. Chelsea, 21-03-2026, Post-Game"],
+["03-21",15240,110,"Leeds United Vs. Brentford, 21-03-2026, Post-Game"],
+["03-21",14508,150,"Fulham Vs. Burnley, 21-03-2026, Post-Game"],
+["03-21",14413,979,"Fulham Vs. Burnley, 21-03-2026"],
+["03-21",10859,185,"Saturday's goals ⚽️, 21-03-2026"],
+["03-21",9924,481,"Welbeck leads ALL English players 🏴󠁧󠁢󠁥󠁮󠁧󠁿"],
+["03-21",9046,244,"Jimenez extends PERFECT-PENALTY record 💯"],
+["03-21",6324,569,"Leeds United Vs. Brentford, 21-03-2026"],
+["03-20",40222,691,"AFC Bournemouth Vs. Manchester United, 20-03-2026, Post-Game"],
+["03-20",31499,3585,"AFC Bournemouth Vs. Manchester United, 20-03-2026"],
+["03-20",3,0,"GW 31 Live"],
+["03-18",133045,11077,"My PL Wish 💫"],
+["03-18",15267,0,"Best MW30 goals ⚽"],
+["03-18",4,0,"GW 31 Preview"],
+["03-17",35224,1296,"MW31 fixtures 🤝"],
+["03-17",34904,10632,"Bruno WINS ⭐"],
+["03-17",15505,177,"Best MW30 saves 🧤"],
+["03-17",10992,125,"Newcastle Vs. Sunderland, 22-03-2026, Pre-Game"],
+["03-17",10167,141,"Aston Villa Vs. West Ham, 22-03-2026, Pre-Game"],
+["03-17",9587,173,"Tottenham Hotspur Vs. Nottingham Forest, 22-03-2026, Pre-Game"],
+["03-17",9251,76,"MW30 stats 📊"],
+["03-16",21825,345,"Bournemouth co-owner wins an Oscar 🍒"],
+["03-16",15800,726,"Rooney: Bruno's the best PL player this season 🗣️"],
+["03-16",11782,107,"Brentford Vs. Wolverhampton, 16-03-2026, Post-Game"],
+["03-16",8549,98,"Monday's goals ⚽️, 16-03-2026"],
+["03-16",8463,259,"Everton Vs. Chelsea, 21-03-2026, Pre-Game"],
+["03-16",8271,886,"Brentford Vs. Wolverhampton, 16-03-2026"],
+["03-16",7666,74,"Fulham Vs. Burnley, 21-03-2026, Pre-Game"],
+["03-16",7067,195,"Brighton and Hove Albion Vs. Liverpool, 21-03-2026, Pre-Game"],
+["03-16",4982,70,"Leeds United Vs. Brentford, 21-03-2026, Pre-Game"],
+["03-16",3170,0,"MCI 3-2 AVL 2021/22"],
+["03-16",2851,0,"CHE 2-2 TOT 2015/16"],
+["03-16",2584,0,"MCI 4-2 CRY 2022/23"],
+["03-16",1910,0,"BOU 2-3 TOT 2022/23"],
+["03-16",1595,0,"CHA 2-3 CHE 2002/03"],
+["03-16",1421,0,"MCI 4-2 TOT 2022/23"],
+["03-15",52420,5581,"Manchester United Vs. Aston Villa, 15-03-2026"],
+["03-15",38736,3012,"Liverpool Vs. Tottenham Hotspur, 15-03-2026"],
+["03-15",38557,773,"Manchester United Vs. Aston Villa, 15-03-2026, Post-Game"],
+["03-15",31712,284,"Liverpool Vs. Tottenham Hotspur, 15-03-2026, Post-Game"],
+["03-15",19309,377,"Sunday's goals ⚽️, 15-03-2026"],
+["03-15",16299,466,"Crystal Palace Vs. Leeds United, 15-03-2026"],
+["03-15",13549,45,"Crystal Palace Vs. Leeds United, 15-03-2026, Post-Game"],
+["03-15",12925,315,"Fernandes x Beckham 💫"],
+["03-15",12612,378,"Nottingham Forest Vs. Fulham, 15-03-2026"],
+["03-15",9778,29,"Nottingham Forest Vs. Fulham, 15-03-2026, Post-Game"],
+["03-15",9645,463,"AFC Bournemouth Vs. Manchester United, 20-03-2026, Pre-Game"],
+["03-14",88585,3837,"Max Dowman🌟"],
+["03-14",52399,5331,"Arsenal Vs. Everton, 14-03-2026"],
+["03-14",36031,2089,"Chelsea Vs. Newcastle, 14-03-2026"],
+["03-14",35400,621,"Arsenal Vs. Everton, 14-03-2026, Post-Game"],
+["03-14",29394,2450,"West Ham Vs. Manchester City, 14-03-2026"],
+["03-14",28177,380,"Saturday's goals ⚽, 14-03-2026"],
+["03-14",24832,235,"West Ham Vs. Manchester City, 14-03-2026, Post-Game"],
+["03-14",19942,170,"Chelsea Vs. Newcastle, 14-03-2026, Post-Game"],
+["03-14",13942,1193,"Sunderland Vs. Brighton and Hove Albion, 14-03-2026"],
+["03-14",12729,91,"Sunderland Vs. Brighton and Hove Albion, 14-03-2026, Post-Game"],
+["03-14",12366,76,"Burnley Vs. AFC Bournemouth, 14-03-2026, Post-Game"],
+["03-14",10705,923,"Burnley Vs. AFC Bournemouth, 14-03-2026"],
+["03-14",1,0,"GW 30 Live"],
+["03-13",56280,1262,"James signs 💙"],
+["03-13",15460,305,"Award winners 🏆"],
+["03-13",13699,243,"Race for UCL 🔥"],
+["03-13",1285,0,"KEY PLAYERS: Bruno Fernandes"],
+["03-13",1118,0,"KEY PLAYERS: Joao Pedro"],
+["03-13",1064,0,"KEY PLAYERS: Ekitike"],
+["03-13",884,0,"KEY PLAYERS: Rogers"],
+["03-12",7647,119,"The Premier League's tactical evolution 🔄"],
+["03-12",5,0,"GW 30 Preview"],
+["03-11",54890,17430,"25/26 BEST player? 🌟"],
+["03-11",15697,2139,"Aaronson giveaway 🇺🇸"],
+["03-11",11829,77,"Brentford Vs. Wolverhampton, 16-03-2026, Pre-Game"],
+["03-11",7492,75,"The numbers behind Hall's stellar season for Newcastle 🤩"],
+["03-10",21490,697,"Manchester United Vs. Aston Villa, 15-03-2026, Pre-Game"],
+["03-10",17860,515,"Liverpool Vs. Tottenham Hotspur, 15-03-2026, Pre-Game"],
+["03-10",7390,77,"Crystal Palace Vs. Leeds United, 15-03-2026, Pre-Game"],
+["03-10",6076,1285,"Dominik Szoboszlai"],
+["03-10",5716,78,"Nottingham Forest Vs. Fulham, 15-03-2026, Pre-Game"],
+["03-10",5079,283,"Granit Xhaka"],
+["03-10",2846,160,"Bruno Guimaraes"],
+["03-10",2725,161,"Elliot Anderson"],
+["03-09",162472,98999,"PLAY NOW 🔮"],
+["03-09",16017,4187,"Bruno Fernandes in 25/26 🔥"],
+["03-09",12217,2114,"Erling Haaland"],
+["03-09",10873,600,"Arsenal Vs. Everton, 14-03-2026, Pre-Game"],
+["03-09",10839,322,"Chelsea Vs. Newcastle, 14-03-2026, Pre-Game"],
+["03-09",8641,303,"West Ham Vs. Manchester City, 14-03-2026, Pre-Game"],
+["03-09",8536,1145,"Declan Rice"],
+["03-09",8446,193,"MW30 fixtures 🤝"],
+["03-09",6568,182,"Burnley Vs. AFC Bournemouth, 14-03-2026, Pre-Game"],
+["03-09",5649,623,"Joao Pedro"],
+["03-09",4891,574,"Antoine Semenyo"],
+["03-09",3936,164,"Harry Wilson"],
+["03-09",3231,119,"Igor Thiago"],
+["03-09",3188,204,"David Raya"],
+["03-09",3101,151,"Morgan Rogers"],
+["03-09",2829,245,"Gabriel"],
+["03-07",50170,1084,"25/26 best goals 😍"],
+["03-07",24601,214,"RG signs ✍️"],
+["03-07",24,0,"FA Cup results 🏆"],
+["03-06",45954,5193,"Joao Pedro WINS 🌟"],
+["03-06",27297,822,"Team of the Week 🤩"],
+["03-06",25581,358,"MW29 best goals ⚽️"],
+["03-06",17870,160,"MW29 best saves 🧤"],
+["03-06",16895,138,"MW29 stats 📊"],
+["03-05",80704,32002,"VOTE NOW🎖️"],
+["03-05",16384,970,"Tottenham Hotspur Vs. Crystal Palace, 05-03-2026"],
+["03-05",16243,192,"Tottenham Hotspur Vs. Crystal Palace, 05-03-2026, Post-Game"],
+["03-05",2397,26,"Thursday's goals ⚽️, 05-03-2026"],
+["03-05",11,0,"GW 29 Review"],
+["03-04",41281,3734,"Newcastle Vs. Manchester United, 04-03-2026"],
+["03-04",35958,2643,"Aston Villa Vs. Chelsea, 04-03-2026"],
+["03-04",33968,335,"Newcastle Vs. Manchester United, 04-03-2026, Post-Game"],
+["03-04",31439,4046,"Brighton and Hove Albion Vs. Arsenal, 04-03-2026"],
+["03-04",30842,2120,"Manchester City Vs. Nottingham Forest, 04-03-2026"],
+["03-04",29005,345,"Brighton and Hove Albion Vs. Arsenal, 04-03-2026, Post-Game"],
+["03-04",25598,238,"Manchester City Vs. Nottingham Forest, 04-03-2026, Post-Game"],
+["03-04",24352,533,"Wednesday goals ⚽️, 04-03-2026"],
+["03-04",24269,281,"Aston Villa Vs. Chelsea, 04-03-2026, Post-Game"],
+["03-04",15766,49,"Fulham Vs. West Ham, 04-03-2026, Post-Game"],
+["03-04",13501,500,"Fulham Vs. West Ham, 04-03-2026"],
+["03-03",35863,2430,"Wolverhampton Vs. Liverpool, 03-03-2026"],
+["03-03",32230,511,"Wolverhampton Vs. Liverpool, 03-03-2026, Post-Game"],
+["03-03",17932,173,"AFC Bournemouth Vs. Brentford, 03-03-2026, Post-Game"],
+["03-03",17379,194,"Tuesday's goals ⚽️, 03-03-2026"],
+["03-03",17110,117,"Everton Vs. Burnley, 03-03-2026, Post-Game"],
+["03-03",14816,147,"Leeds United Vs. Sunderland, 03-03-2026, Post-Game"],
+["03-03",14263,555,"Everton Vs. Burnley, 03-03-2026"],
+["03-03",8708,451,"Leeds United Vs. Sunderland, 03-03-2026"],
+["03-03",7021,320,"AFC Bournemouth Vs. Brentford, 03-03-2026"],
+["03-03",5753,47,"Best MW28 saves 🧤"],
+["03-03",5,0,"GW 29 Live"],
+["03-02",33767,1099,"MW29 fixtures 🤝"],
+["03-02",31256,5854,"Bruno WINS 🌟"],
+["03-02",12459,871,"Team of the Week 🤩"],
+["03-02",10381,135,"Best MW28 goals ⚽"],
+["03-01",59609,4862,"Arsenal Vs. Chelsea, 01-03-2026"],
+["03-01",56891,7166,"Manchester United Vs. Crystal Palace, 01-03-2026"],
+["03-01",32006,572,"Arsenal Vs. Chelsea, 01-03-2026, Post-Game"],
+["03-01",31354,432,"Manchester United Vs. Crystal Palace, 01-03-2026, Post-Game"],
+["03-01",21329,92,"Fulham Vs. Tottenham Hotspur, 01-03-2026, Post-Game"],
+["03-01",18096,617,"Brighton and Hove Albion Vs. Nottingham Forest, 01-03-2026"],
+["03-01",17855,776,"Fulham Vs. Tottenham Hotspur, 01-03-2026"],
+["03-01",12731,37,"Brighton and Hove Albion Vs. Nottingham Forest, 01-03-2026, Post-Game"],
+["03-01",11265,200,"Sunday's goals ⚽️, 01-03-2026"],
+["03-01",7,0,"GW 29 Preview"],
+["03-01",3,0,"GW 28 Review"],
+["02-28",34614,3379,"Liverpool Vs. West Ham, 28-02-2026"],
+["02-28",29604,402,"Liverpool Vs. West Ham, 28-02-2026, Post-Game"],
+["02-28",29077,3276,"Leeds United Vs. Manchester City, 28-02-2026"],
+["02-28",20509,115,"Burnley Vs. Brentford, 28-02-2026, Post-Game"],
+["02-28",20089,226,"Leeds United Vs. Manchester City, 28-02-2026, Post-Game"],
+["02-28",19195,657,"Burnley Vs. Brentford, 28-02-2026"],
+["02-28",18273,323,"Saturday's goals ⚽️, 28-02-2026"],
+["02-28",16844,151,"Newcastle Vs. Everton, 28-02-2026, Post-Game"],
+["02-28",15522,1404,"AFC Bournemouth Vs. Sunderland, 28-02-2026"],
+["02-28",14885,811,"Newcastle Vs. Everton, 28-02-2026"],
+["02-28",13944,64,"AFC Bournemouth Vs. Sunderland, 28-02-2026, Post-Game"],
+["02-28",6451,168,"Tottenham Hotspur Vs. Crystal Palace, 05-03-2026, Pre-Game"],
+["02-27",62350,3072,"UCL draw 🏆"],
+["02-27",29132,420,"Wolverhampton Vs. Aston Villa, 27-02-2026, Post-Game"],
+["02-27",18143,1341,"Wolverhampton Vs. Aston Villa, 27-02-2026"],
+["02-27",16872,1058,"Newcastle Vs. Manchester United, 04-03-2026, Pre-Game"],
+["02-27",13266,170,"Friday's goals ⚽️, 27-02-2026"],
+["02-27",8987,405,"Aston Villa Vs. Chelsea, 04-03-2026, Pre-Game"],
+["02-27",8355,445,"Brighton and Hove Albion Vs. Arsenal, 04-03-2026, Pre-Game"],
+["02-27",7284,577,"Manchester City Vs. Nottingham Forest, 04-03-2026, Pre-Game"],
+["02-27",5006,105,"Fulham Vs. West Ham, 04-03-2026, Pre-Game"],
+["02-27",3,0,"GW 28 Live"],
+["02-26",32449,475,"Andrews new deal 🐝"],
+["02-26",23894,2371,"Carragher's top 10 PL GKs 🧤"],
+["02-26",14406,1,"UEFA Champions League draw 🔜"],
+["02-26",9992,627,"Wolverhampton Vs. Liverpool, 03-03-2026, Pre-Game"],
+["02-26",9640,148,"Everton Vs. Burnley, 03-03-2026, Pre-Game"],
+["02-26",6005,172,"AFC Bournemouth Vs. Brentford, 03-03-2026, Pre-Game"],
+["02-26",5669,103,"Leeds United Vs. Sunderland, 03-03-2026, Pre-Game"],
+["02-25",20685,292,"Kerkez reveals Salah's trophy cabinet 🏆"],
+["02-25",6,0,"GW 28 Preview"],
+["02-24",34513,1069,"Team of the Week 🤩"],
+["02-24",30445,4158,"Gyokeres WINS ⭐"],
+["02-24",28861,2777,"Carra: Man Utd will get UCL spot 🏆"],
+["02-24",24576,887,"Sesko runs at 35.3km/h 🏃💨"],
+["02-24",24360,2504,"Arsenal Vs. Chelsea, 01-03-2026, Pre-Game"],
+["02-24",19040,493,"Best MW27 goals ⚽️"],
+["02-24",18926,1023,"Manchester United Vs. Crystal Palace, 01-03-2026, Pre-Game"],
+["02-24",17269,100,"Striker summer signings hit form 🔥"],
+["02-24",14933,118,"Best MW27 saves 🧤"],
+["02-24",11449,458,"MW27 stats leaders 📊"],
+["02-24",9039,172,"Fulham Vs. Tottenham Hotspur, 01-03-2026, Pre-Game"],
+["02-24",8453,99,"Brighton and Hove Albion Vs. Nottingham Forest, 01-03-2026, Pre-Game"],
+["02-23",45965,1278,"MW28 fixtures 🤝"],
+["02-23",38725,4797,"Everton Vs. Manchester United, 23-02-2026"],
+["02-23",31442,726,"Everton Vs. Manchester United, 23-02-2026, Post-Game"],
+["02-23",8496,367,"Leeds United Vs. Manchester City, 28-02-2026, Pre-Game"],
+["02-23",8363,382,"Liverpool Vs. West Ham, 28-02-2026, Pre-Game"],
+["02-23",7036,145,"AFC Bournemouth Vs. Sunderland, 28-02-2026, Pre-Game"],
+["02-23",5252,64,"Burnley Vs. Brentford, 28-02-2026, Pre-Game"],
+["02-23",4678,90,"Newcastle Vs. Everton, 28-02-2026, Pre-Game"],
+["02-23",6,0,"GW 27 Review"],
+["02-22",56281,6044,"Tottenham Hotspur Vs. Arsenal, 22-02-2026"],
+["02-22",41972,1054,"Tottenham Hotspur Vs. Arsenal, 22-02-2026, Post-Game"],
+["02-22",30570,2943,"Nottingham Forest Vs. Liverpool, 22-02-2026"],
+["02-22",25092,472,"Nottingham Forest Vs. Liverpool, 22-02-2026, Post-Game"],
+["02-22",19397,216,"Sunday's goals ⚽, 22-02-2026"],
+["02-22",17551,438,"Sunderland Vs. Fulham, 22-02-2026"],
+["02-22",13844,69,"Crystal Palace Vs. Wolverhampton, 22-02-2026, Post-Game"],
+["02-22",11695,50,"Sunderland Vs. Fulham, 22-02-2026, Post-Game"],
+["02-22",10613,518,"Crystal Palace Vs. Wolverhampton, 22-02-2026"],
+["02-22",3776,153,"Wolverhampton Vs. Aston Villa, 27-02-2026, Pre-Game"],
+["02-21",28242,2853,"Manchester City Vs. Newcastle, 21-02-2026"],
+["02-21",24829,316,"Manchester City Vs. Newcastle, 21-02-2026, Post-Game"],
+["02-21",23914,2451,"Chelsea Vs. Burnley, 21-02-2026"],
+["02-21",23753,161,"Aston Villa Vs. Leeds United, 21-02-2026, Post-Game"],
+["02-21",22428,182,"Chelsea Vs. Burnley, 21-02-2026, Post-Game"],
+["02-21",18153,74,"Brentford Vs. Brighton and Hove Albion, 21-02-2026, Post-Game"],
+["02-21",13916,1050,"Aston Villa Vs. Leeds United, 21-02-2026"],
+["02-21",12912,46,"West Ham Vs. AFC Bournemouth, 21-02-2026, Post-Game"],
+["02-21",11931,107,"Saturday's goals ⚽️"],
+["02-21",11753,414,"Brentford Vs. Brighton and Hove Albion, 21-02-2026"],
+["02-21",11619,1013,"West Ham Vs. AFC Bournemouth, 21-02-2026"],
+["02-21",5,0,"GW 27 Live"],
+["02-20",71700,1593,"Milner sets RECORD 👏"],
+["02-20",355,16,"Haaland injury update 🤕"],
+["02-20",308,2,"Glasner discusses future 🦅"],
+["02-20",299,3,"Carrick big interview 🔴"],
+["02-19",26647,1269,"Saka signs 📝"],
+["02-18",33478,712,"Wolverhampton Vs. Arsenal, 18-02-2026, Post-Game"],
+["02-18",31967,2829,"Wolverhampton Vs. Arsenal, 18-02-2026"],
+["02-18",25862,1132,"Everton Vs. Manchester United, 23-02-2026, Pre-Game"],
+["02-18",14820,174,"Wednesday goals ⚽️, 18-02-2026"],
+["02-17",50928,1516,"MW27 fixtures 🤝"],
+["02-17",15857,788,"Tottenham Hotspur Vs. Arsenal, 22-02-2026, Pre-Game"],
+["02-17",11301,422,"Nottingham Forest Vs. Liverpool, 22-02-2026, Pre-Game"],
+["02-17",9275,100,"Crystal Palace Vs. Wolverhampton, 22-02-2026, Pre-Game"],
+["02-17",5534,66,"Sunderland Vs. Fulham, 22-02-2026, Pre-Game"],
+["02-16",193955,11065,"25/26 stats leaders 🔢"],
+["02-16",10916,611,"Manchester City Vs. Newcastle, 21-02-2026, Pre-Game"],
+["02-16",9696,185,"Aston Villa Vs. Leeds United, 21-02-2026, Pre-Game"],
+["02-16",9542,536,"Chelsea Vs. Burnley, 21-02-2026, Pre-Game"],
+["02-16",6673,70,"West Ham Vs. AFC Bournemouth, 21-02-2026, Pre-Game"],
+["02-16",5051,78,"Brentford Vs. Brighton and Hove Albion, 21-02-2026, Pre-Game"],
+["02-15",21622,531,"Pereira to NFO 🌳"],
+["02-15",18209,827,"Wolverhampton Vs. Arsenal, 18-02-2026, Pre-Game"],
+["02-14",193593,11324,"FA Cup results 🏆"],
+["02-14",36793,1092,"Spurs hire Tudor"],
+["02-13",46340,1119,"Team of the Week 🤩"],
+["02-13",39000,1587,"Player of MW26 ⭐"],
+["02-13",34912,350,"MW26 best saves 🧤"],
+["02-13",26512,254,"Award winners 🏆"],
+["02-13",22861,257,"MW26 best goals ⚽️"],
+["02-13",14467,579,"Create your cards 💌"],
+["02-12",36178,4222,"Brentford Vs. Arsenal, 12-02-2026"],
+["02-12",24922,583,"Brentford Vs. Arsenal, 12-02-2026, Post-Game"],
+["02-12",23167,109,"Thiago new deal ✍️"],
+["02-12",11272,259,"Dyche departs 🌳"],
+["02-12",6002,52,"Thursday's goals ⚽️, 12-02-2026"],
+["02-12",61,2,"GW 26 Review"],
+["02-11",23871,319,"Sunderland Vs. Liverpool, 11-02-2026, Post-Game"],
+["02-11",21762,1635,"Sunderland Vs. Liverpool, 11-02-2026"],
+["02-11",21387,325,"Manchester City Vs. Fulham, 11-02-2026, Post-Game"],
+["02-11",21067,2264,"Manchester City Vs. Fulham, 11-02-2026"],
+["02-11",19650,178,"Nottingham Forest Vs. Wolverhampton, 11-02-2026, Post-Game"],
+["02-11",18323,223,"Salah 7th all-time 🅰️"],
+["02-11",17214,99,"Crystal Palace Vs. Burnley, 11-02-2026, Post-Game"],
+["02-11",14614,131,"Aston Villa Vs. Brighton and Hove Albion, 11-02-2026, Post-Game"],
+["02-11",12836,241,"Frank leaves TOT"],
+["02-11",11167,373,"Crystal Palace Vs. Burnley, 11-02-2026"],
+["02-11",9706,442,"Aston Villa Vs. Brighton and Hove Albion, 11-02-2026"],
+["02-11",7874,50,"Wednesday goals ⚽"],
+["02-11",6566,277,"Nottingham Forest Vs. Wolverhampton, 11-02-2026"],
+["02-10",81552,6508,"West Ham Vs. Manchester United, 10-02-2026"],
+["02-10",72719,897,"Mornings Live 👋"],
+["02-10",39379,3395,"Chelsea Vs. Leeds United, 10-02-2026"],
+["02-10",39061,720,"West Ham Vs. Manchester United, 10-02-2026, Post-Game"],
+["02-10",32235,419,"Chelsea Vs. Leeds United, 10-02-2026, Post-Game"],
+["02-10",21874,158,"Tottenham Hotspur Vs. Newcastle, 10-02-2026, Post-Game"],
+["02-10",18890,896,"Tottenham Hotspur Vs. Newcastle, 10-02-2026"],
+["02-10",16739,150,"Everton Vs. AFC Bournemouth, 10-02-2026, Post-Game"],
+["02-10",14752,479,"Everton Vs. AFC Bournemouth, 10-02-2026"],
+["02-10",9514,124,"Tuesday's goals ⚽️, 10-02-2026"],
+["02-10",6210,81,"Best MW25 goals ⚽"],
+["02-10",14,0,"GW 26 Live"],
+["02-09",24924,3684,"Best MW25 player 🌟"],
+["02-09",18510,569,"Brentford Vs. Arsenal, 12-02-2026, Pre-Game"],
+["02-09",9939,405,"Team of the Week 🤩"],
+["02-09",8008,312,"Sunderland Vs. Liverpool, 11-02-2026, Pre-Game"],
+["02-09",6990,95,"Crystal Palace Vs. Burnley, 11-02-2026, Pre-Game"],
+["02-09",6930,229,"MW25 stats 🔢"],
+["02-09",4585,254,"Manchester City Vs. Fulham, 11-02-2026, Pre-Game"],
+["02-09",3969,83,"Aston Villa Vs. Brighton and Hove Albion, 11-02-2026, Pre-Game"],
+["02-09",2326,34,"Nottingham Forest Vs. Wolverhampton, 11-02-2026, Pre-Game"],
+["02-08",73166,7397,"Liverpool Vs. Manchester City, 08-02-2026"],
+["02-08",39346,658,"Liverpool Vs. Manchester City, 08-02-2026, Post-Game"],
+["02-08",37742,3296,"Compare players 🔍"],
+["02-08",18324,350,"Sunday's goals ⚽️, 08-02-2026"],
+["02-08",16570,1077,"Brighton and Hove Albion Vs. Crystal Palace, 08-02-2026"],
+["02-08",15526,478,"West Ham Vs. Manchester United, 10-02-2026, Pre-Game"],
+["02-08",11989,59,"Brighton and Hove Albion Vs. Crystal Palace, 08-02-2026, Post-Game"],
+["02-08",9662,465,"Chelsea Vs. Leeds United, 10-02-2026, Pre-Game"],
+["02-08",7337,119,"Tottenham Hotspur Vs. Newcastle, 10-02-2026, Pre-Game"],
+["02-08",6291,56,"Everton Vs. AFC Bournemouth, 10-02-2026, Pre-Game"],
+["02-08",3,0,"GW 25 Review"],
+["02-08",2,0,"GW 26 Preview"],
+["02-07",63180,6673,"Manchester United Vs. Tottenham Hotspur, 07-02-2026"],
+["02-07",48764,1355,"Palmer sets record 🌟"],
+["02-07",33119,724,"Manchester United Vs. Tottenham Hotspur, 07-02-2026, Post-Game"],
+["02-07",32916,3612,"Arsenal Vs. Sunderland, 07-02-2026"],
+["02-07",26949,378,"Arsenal Vs. Sunderland, 07-02-2026, Post-Game"],
+["02-07",24119,1618,"Wolverhampton Vs. Chelsea, 07-02-2026"],
+["02-07",22749,167,"Wolverhampton Vs. Chelsea, 07-02-2026, Post-Game"],
+["02-07",19538,317,"Saturday's goals ⚽, 07-02-2026"],
+["02-07",18416,75,"Newcastle Vs. Brentford, 07-02-2026, Post-Game"],
+["02-07",16217,881,"Newcastle Vs. Brentford, 07-02-2026"],
+["02-07",14844,64,"AFC Bournemouth Vs. Aston Villa, 07-02-2026, Post-Game"],
+["02-07",14055,71,"Fulham Vs. Everton, 07-02-2026, Post-Game"],
+["02-07",12917,596,"Burnley Vs. West Ham, 07-02-2026"],
+["02-07",10721,64,"Burnley Vs. West Ham, 07-02-2026, Post-Game"],
+["02-07",9837,151,"Fulham Vs. Everton, 07-02-2026"],
+["02-07",9539,426,"AFC Bournemouth Vs. Aston Villa, 07-02-2026"],
+["02-06",20802,202,"Leeds United Vs. Nottingham Forest, 06-02-2026, Post-Game"],
+["02-06",14852,135,"Friday's goals ⚽️, 06-02-2026"],
+["02-06",14353,493,"MW26 fixtures 🤝"],
+["02-06",11342,806,"Leeds United Vs. Nottingham Forest, 06-02-2026"],
+["02-06",1,0,"GW 25 Live"],
+["02-05",176174,69398,"VOTE NOW 🏆"],
+["02-05",2768,155,"FPL GW25 guide"],
+["02-04",59287,1914,"MW25 fixtures 🤝"],
+["02-04",1,0,"GW 25 Preview"],
+["02-03",85779,2712,"Team of the Week 🤩"],
+["02-03",42635,6574,"Best player of MW24 🌟"],
+["02-03",22992,339,"MW24 best goals ⚽"],
+["02-03",22262,1032,"Liverpool Vs. Manchester City, 08-02-2026, Pre-Game"],
+["02-03",15308,111,"MW24 best saves 🧤"],
+["02-03",12386,505,"MW24 stats 🔢"],
+["02-03",8193,123,"Brighton and Hove Albion Vs. Crystal Palace, 08-02-2026, Pre-Game"],
+["02-02",19032,1466,"Manchester United Vs. Tottenham Hotspur, 07-02-2026, Pre-Game"],
+["02-02",13109,88,"Sunderland Vs. Burnley, 02-02-2026, Post-Game"],
+["02-02",9281,517,"Sunderland Vs. Burnley, 02-02-2026"],
+["02-02",9275,692,"Arsenal Vs. Sunderland, 07-02-2026, Pre-Game"],
+["02-02",6161,172,"AFC Bournemouth Vs. Aston Villa, 07-02-2026, Pre-Game"],
+["02-02",5950,186,"Wolverhampton Vs. Chelsea, 07-02-2026, Pre-Game"],
+["02-02",4405,132,"Newcastle Vs. Brentford, 07-02-2026, Pre-Game"],
+["02-02",3435,22,"Burnley Vs. West Ham, 07-02-2026, Pre-Game"],
+["02-02",3195,9,"Monday's goals ⚽, 02-02-2026"],
+["02-02",3108,27,"Fulham Vs. Everton, 07-02-2026, Pre-Game"],
+["02-02",5,0,"GW 24 Review"],
+["02-01",63597,6015,"Manchester United Vs. Fulham, 01-02-2026"],
+["02-01",60706,1250,"Manchester United Vs. Fulham, 01-02-2026, Post-Game"],
+["02-01",44258,3521,"Tottenham Hotspur Vs. Manchester City, 01-02-2026"],
+["02-01",33037,506,"Tottenham Hotspur Vs. Manchester City, 01-02-2026, Post-Game"],
+["02-01",20388,773,"Aston Villa Vs. Brentford, 01-02-2026"],
+["02-01",18692,100,"Aston Villa Vs. Brentford, 01-02-2026, Post-Game"],
+["02-01",17209,42,"Nottingham Forest Vs. Crystal Palace, 01-02-2026, Post-Game"],
+["02-01",16425,397,"Nottingham Forest Vs. Crystal Palace, 01-02-2026"],
+["02-01",15114,178,"Sunday's goals ⚽, 01-02-2026"],
+["02-01",4675,123,"Leeds United Vs. Nottingham Forest, 06-02-2026, Pre-Game"],
+["01-31",44568,689,"Leeds United Vs. Arsenal, 31-01-2026, Post-Game"],
+["01-31",40706,3321,"Chelsea Vs. West Ham, 31-01-2026"],
+["01-31",39652,543,"Liverpool Vs. Newcastle, 31-01-2026, Post-Game"],
+["01-31",37573,4614,"Leeds United Vs. Arsenal, 31-01-2026"],
+["01-31",35105,3164,"Liverpool Vs. Newcastle, 31-01-2026"],
+["01-31",34516,482,"Chelsea Vs. West Ham, 31-01-2026, Post-Game"],
+["01-31",20783,68,"Wolverhampton Vs. AFC Bournemouth, 31-01-2026, Post-Game"],
+["01-31",20588,269,"Saturday's goals ⚽, 31-01-2026"],
+["01-31",19142,123,"Brighton and Hove Albion Vs. Everton, 31-01-2026, Post-Game"],
+["01-31",17151,763,"Brighton and Hove Albion Vs. Everton, 31-01-2026"],
+["01-31",11025,475,"Wolverhampton Vs. AFC Bournemouth, 31-01-2026"],
+["01-31",6,0,"GW 24 Live"],
+["01-29",460663,87635,"WIN Bruno bundle 🤩"],
+["01-29",6754,854,"Guinness - A Lovely Day: Episode 5"],
+["01-29",2285,0,"Guinness: A Lovely Day - Sharing Moments"],
+["01-29",1,0,"GW 24 Preview"],
+["01-28",12306,227,"Sunderland Vs. Burnley, 02-02-2026, Pre-Game"],
+["01-27",43209,5210,"Player of MW23 🌟"],
+["01-27",30027,385,"MW23 stats 📊"],
+["01-27",29898,1726,"Manchester United Vs. Fulham, 01-02-2026, Pre-Game"],
+["01-27",23516,2268,"Team of the Week 🤩"],
+["01-27",23130,988,"Tottenham Hotspur Vs. Manchester City, 01-02-2026, Pre-Game"],
+["01-27",21243,412,"Best MW23 goals ⚽️"],
+["01-27",18234,381,"Aston Villa Vs. Brentford, 01-02-2026, Pre-Game"],
+["01-27",14241,150,"Best MW23 saves 🧤"],
+["01-27",8891,105,"Nottingham Forest Vs. Crystal Palace, 01-02-2026, Pre-Game"],
+["01-26",15735,125,"Everton Vs. Leeds United, 26-01-2026, Post-Game"],
+["01-26",15667,1081,"Liverpool Vs. Newcastle, 31-01-2026, Pre-Game"],
+["01-26",14875,756,"Leeds United Vs. Arsenal, 31-01-2026, Pre-Game"],
+["01-26",13900,164,"Brighton and Hove Albion Vs. Everton, 31-01-2026, Pre-Game"],
+["01-26",13642,517,"Chelsea Vs. West Ham, 31-01-2026, Pre-Game"],
+["01-26",11923,843,"Everton Vs. Leeds United, 26-01-2026"],
+["01-26",6374,62,"Wolverhampton Vs. AFC Bournemouth, 31-01-2026, Pre-Game"],
+["01-26",1,0,"GW 23 Review"],
+["01-25",123574,15568,"Arsenal Vs. Manchester United, 25-01-2026"],
+["01-25",76906,2080,"Arsenal Vs. Manchester United, 25-01-2026, Post-Game"],
+["01-25",51042,1532,"MW24 fixtures 🤝"],
+["01-25",39355,382,"Crystal Palace Vs. Chelsea, 25-01-2026, Post-Game"],
+["01-25",31280,169,"Brentford Vs. Nottingham Forest, 25-01-2026, Post-Game"],
+["01-25",28625,136,"Newcastle Vs. Aston Villa, 25-01-2026, Post-Game"],
+["01-25",23913,2503,"Crystal Palace Vs. Chelsea, 25-01-2026"],
+["01-25",21309,910,"Brentford Vs. Nottingham Forest, 25-01-2026"],
+["01-25",17561,282,"Sunday's goals ⚽, 25-01-2026"],
+["01-25",15901,1070,"Newcastle Vs. Aston Villa, 25-01-2026"],
+["01-24",38821,398,"AFC Bournemouth Vs. Liverpool, 24-01-2026, Post-Game"],
+["01-24",35931,2949,"AFC Bournemouth Vs. Liverpool, 24-01-2026"],
+["01-24",35008,453,"Manchester City Vs. Wolverhampton, 24-01-2026, Post-Game"],
+["01-24",32299,233,"West Ham Vs. Sunderland, 24-01-2026, Post-Game"],
+["01-24",26610,2303,"Manchester City Vs. Wolverhampton, 24-01-2026"],
+["01-24",25499,146,"Burnley Vs. Tottenham Hotspur, 24-01-2026, Post-Game"],
+["01-24",23839,551,"Saturday's goals ⚽️"],
+["01-24",20812,117,"Fulham Vs. Brighton and Hove Albion, 24-01-2026, Post-Game"],
+["01-24",18765,1635,"West Ham Vs. Sunderland, 24-01-2026"],
+["01-24",14273,722,"Burnley Vs. Tottenham Hotspur, 24-01-2026"],
+["01-24",10336,396,"Fulham Vs. Brighton and Hove Albion, 24-01-2026"],
+["01-24",5,0,"GW 23 Live"],
+["01-23",10994,136,"UEL results 🏆"],
+["01-22",37761,2549,"Casemiro to leave MUN"],
+["01-22",2,0,"GW 23 Preview"],
+["01-21",15675,275,"Everton Vs. Leeds United, 26-01-2026, Pre-Game"],
+["01-20",192702,5469,"UCL results 🏆"],
+["01-20",54819,6049,"Arsenal Vs. Manchester United, 25-01-2026, Pre-Game"],
+["01-20",48375,4474,"Best MW22 player 🌟"],
+["01-20",41644,3406,"Team of the Week 🤩"],
+["01-20",35601,444,"MW22 stats 📊"],
+["01-20",31035,371,"Best MW22 skills 💫"],
+["01-20",22033,328,"Best MW22 goals ⚽️"],
+["01-20",19176,183,"Best MW22 saves 🧤"],
+["01-20",17134,774,"Crystal Palace Vs. Chelsea, 25-01-2026, Pre-Game"],
+["01-20",15098,170,"Brentford Vs. Nottingham Forest, 25-01-2026, Pre-Game"],
+["01-20",13579,561,"Newcastle Vs. Aston Villa, 25-01-2026, Pre-Game"],
+["01-19",63077,2895,"MCI sign Guehi 📋"],
+["01-19",22214,713,"MW23 fixtures 🤝"],
+["01-19",14963,551,"Manchester City Vs. Wolverhampton, 24-01-2026, Pre-Game"],
+["01-19",14534,139,"Brighton and Hove Albion Vs. AFC Bournemouth, 19-01-2026, Post-Game"],
+["01-19",14334,494,"AFC Bournemouth Vs. Liverpool, 24-01-2026, Pre-Game"],
+["01-19",10642,323,"Burnley Vs. Tottenham Hotspur, 24-01-2026, Pre-Game"],
+["01-19",8912,229,"West Ham Vs. Sunderland, 24-01-2026, Pre-Game"],
+["01-19",8536,489,"Brighton and Hove Albion Vs. AFC Bournemouth, 19-01-2026"],
+["01-19",6533,103,"Fulham Vs. Brighton and Hove Albion, 24-01-2026, Pre-Game"],
+["01-19",6374,111,"MW22 goals ⚽, 19-01-2026"],
+["01-19",1,0,"GW 22 Review"],
+["01-18",47373,6882,"AFCON 🇸🇳"],
+["01-18",30363,228,"Aston Villa Vs. Everton, 18-01-2026, Post-Game"],
+["01-18",15482,1272,"Aston Villa Vs. Everton, 18-01-2026"],
+["01-18",15040,122,"Wolverhampton Vs. Newcastle, 18-01-2026, Post-Game"],
+["01-18",13389,1077,"Wolverhampton Vs. Newcastle, 18-01-2026"],
+["01-17",79306,2476,"Manchester United Vs. Manchester City, 17-01-2026, Post-Game"],
+["01-17",76409,8374,"Manchester United Vs. Manchester City, 17-01-2026"],
+["01-17",34661,563,"Nottingham Forest Vs. Arsenal, 17-01-2026, Post-Game"],
+["01-17",32255,354,"Chelsea Vs. Brentford, 17-01-2026, Post-Game"],
+["01-17",30938,309,"Liverpool Vs. Burnley, 17-01-2026, Post-Game"],
+["01-17",25065,2363,"Liverpool Vs. Burnley, 17-01-2026"],
+["01-17",22130,160,"Tottenham Hotspur Vs. West Ham, 17-01-2026, Post-Game"],
+["01-17",21783,2713,"Nottingham Forest Vs. Arsenal, 17-01-2026"],
+["01-17",20206,150,"Sunderland Vs. Crystal Palace, 17-01-2026, Post-Game"],
+["01-17",19335,94,"Leeds United Vs. Fulham, 17-01-2026, Post-Game"],
+["01-17",19253,494,"Saturday's goals ⚽, 17-01-2026"],
+["01-17",18481,1031,"Tottenham Hotspur Vs. West Ham, 17-01-2026"],
+["01-17",17997,1572,"Chelsea Vs. Brentford, 17-01-2026"],
+["01-17",8636,439,"Leeds United Vs. Fulham, 17-01-2026"],
+["01-17",7720,298,"Sunderland Vs. Crystal Palace, 17-01-2026"],
+["01-17",5,0,"GW 22 LIVE"],
+["01-16",14284,297,"Award winners 🏆"],
+["01-16",10598,216,"Glasner's BIG news"],
+["01-15",29113,3615,"Team of 25/26 🤩"],
+["01-15",4,0,"GW 22 Preview"],
+["01-14",42600,545,"Best 25/26 skills 💫"],
+["01-14",36449,756,"Carrick returns 🔴"],
+["01-14",26687,322,"Best 25/26 assists 🅰️"],
+["01-14",14943,718,"Brighton and Hove Albion Vs. AFC Bournemouth, 19-01-2026, Pre-Game"],
+["01-13",328113,18220,"January signings ✍️"],
+["01-13",26624,482,"Best 25/26 goals ⚽"],
+["01-13",20187,253,"Best 25/26 saves 🧤"],
+["01-13",17962,898,"Wolverhampton Vs. Newcastle, 18-01-2026, Pre-Game"],
+["01-13",15939,775,"Aston Villa Vs. Everton, 18-01-2026, Pre-Game"],
+["01-12",24895,3348,"Manchester United Vs. Manchester City, 17-01-2026, Pre-Game"],
+["01-12",24683,1068,"Chelsea Vs. Brentford, 17-01-2026, Pre-Game"],
+["01-12",20598,791,"MW22 fixtures 🤝"],
+["01-12",17229,1515,"Nottingham Forest Vs. Arsenal, 17-01-2026, Pre-Game"],
+["01-12",13892,1166,"Liverpool Vs. Burnley, 17-01-2026, Pre-Game"],
+["01-12",9554,367,"Leeds United Vs. Fulham, 17-01-2026, Pre-Game"],
+["01-12",7331,202,"Sunderland Vs. Crystal Palace, 17-01-2026, Pre-Game"],
+["01-12",7098,415,"Tottenham Hotspur Vs. West Ham, 17-01-2026, Pre-Game"],
+["01-12",1085,0,"MW 21 Goals, 12-01-2026"],
+["01-09",46478,1413,"25/26 stats leaders 📊"],
+["01-09",40376,596,"Best MW21 saves 🧤"],
+["01-09",36491,2515,"Best MW21 player ⭐️"],
+["01-09",30076,1434,"MCI sign Semenyo ✍️"],
+["01-09",23168,302,"Best MW21 goals ⚽️"],
+["01-09",22414,350,"Best MW21 skills 💫"],
+["01-09",19249,244,"MW21 stats leaders 📊"],
+["01-08",90855,14484,"Arsenal Vs. Liverpool, 08-01-2026"],
+["01-08",46898,1215,"Arsenal Vs. Liverpool, 08-01-2026, Post-Game"],
+["01-08",40598,11594,"VOTE NOW 🏆"],
+["01-08",7,0,"GW 21 Review"],
+["01-07",67872,836,"Newcastle Vs. Leeds United, 07-01-2026, Post-Game"],
+["01-07",48212,698,"Burnley Vs. Manchester United, 07-01-2026, Post-Game"],
+["01-07",38734,655,"Manchester City Vs. Brighton and Hove Albion, 07-01-2026, Post-Game"],
+["01-07",31069,329,"Fulham Vs. Chelsea, 07-01-2026, Post-Game"],
+["01-07",30512,2469,"Burnley Vs. Manchester United, 07-01-2026"],
+["01-07",26599,244,"AFC Bournemouth Vs. Tottenham Hotspur, 07-01-2026, Post-Game"],
+["01-07",24623,151,"Everton Vs. Wolverhampton, 07-01-2026, Post-Game"],
+["01-07",20984,807,"Newcastle Vs. Leeds United, 07-01-2026"],
+["01-07",20196,2141,"Manchester City Vs. Brighton and Hove Albion, 07-01-2026"],
+["01-07",19376,1591,"Fulham Vs. Chelsea, 07-01-2026"],
+["01-07",18306,109,"Brentford Vs. Sunderland, 07-01-2026, Post-Game"],
+["01-07",18164,274,"Wednesday goals ⚽, 07-01-2026"],
+["01-07",16343,90,"Crystal Palace Vs. Aston Villa, 07-01-2026, Post-Game"],
+["01-07",13716,596,"AFC Bournemouth Vs. Tottenham Hotspur, 07-01-2026"],
+["01-07",9655,236,"Brentford Vs. Sunderland, 07-01-2026"],
+["01-07",8784,292,"Everton Vs. Wolverhampton, 07-01-2026"],
+["01-07",7159,348,"Crystal Palace Vs. Aston Villa, 07-01-2026"],
+["01-06",58406,1566,"Rosenior joins CHE"],
+["01-06",29495,256,"West Ham Vs. Nottingham Forest, 06-01-2026, Post-Game"],
+["01-06",27235,395,"Tuesday goals ⚽️, 06-01-2026"],
+["01-06",14554,884,"West Ham Vs. Nottingham Forest, 06-01-2026"],
+["01-06",3,0,"GW 21 Live"],
+["01-05",73217,1784,"Amorim departs"],
+["01-05",20153,2670,"Best MW20 player 🌟"],
+["01-05",15455,288,"Best MW20 goals ⚽"],
+["01-05",10650,480,"MW20 stats 🔢"],
+["01-05",6772,304,"West Ham Vs. Nottingham Forest, 06-01-2026, Pre-Game"],
+["01-05",4645,168,"MW21 fixtures 🤝"],
+["01-04",59597,6730,"Manchester City Vs. Chelsea, 04-01-2026"],
+["01-04",46308,2899,"Fulham Vs. Liverpool, 04-01-2026"],
+["01-04",44203,976,"Manchester City Vs. Chelsea, 04-01-2026, Post-Game"],
+["01-04",41319,396,"Fulham Vs. Liverpool, 04-01-2026, Post-Game"],
+["01-04",36472,5408,"Leeds United Vs. Manchester United, 04-01-2026"],
+["01-04",30221,409,"Leeds United Vs. Manchester United, 04-01-2026, Post-Game"],
+["01-04",20249,123,"Tottenham Hotspur Vs. Sunderland, 04-01-2026, Post-Game"],
+["01-04",20121,91,"Newcastle Vs. Crystal Palace, 04-01-2026, Post-Game"],
+["01-04",18593,415,"Sunday's goals ⚽, 04-01-2026"],
+["01-04",17215,87,"Everton Vs. Brentford, 04-01-2026, Post-Game"],
+["01-04",13540,483,"Everton Vs. Brentford, 04-01-2026"],
+["01-04",11673,647,"Tottenham Hotspur Vs. Sunderland, 04-01-2026"],
+["01-04",11151,572,"Newcastle Vs. Crystal Palace, 04-01-2026"],
+["01-04",1,0,"The Recap - Sunday"],
+["01-03",55106,6467,"Arsenal Vs. Liverpool, 08-01-2026, Pre-Game"],
+["01-03",47825,712,"AFC Bournemouth Vs. Arsenal, 03-01-2026, Post-Game"],
+["01-03",45618,5218,"AFC Bournemouth Vs. Arsenal, 03-01-2026"],
+["01-03",39872,364,"Aston Villa Vs. Nottingham Forest, 03-01-2026, Post-Game"],
+["01-03",27445,556,"Saturday's goals ⚽️, 03-01-2026"],
+["01-03",27425,319,"Wolverhampton Vs. West Ham, 03-01-2026, Post-Game"],
+["01-03",21430,2157,"Aston Villa Vs. Nottingham Forest, 03-01-2026"],
+["01-03",19512,1383,"Wolverhampton Vs. West Ham, 03-01-2026"],
+["01-03",19302,81,"Brighton and Hove Albion Vs. Burnley, 03-01-2026, Post-Game"],
+["01-03",11066,739,"Brighton and Hove Albion Vs. Burnley, 03-01-2026"],
+["01-03",323,0,"AFC Bournemouth Vs. Arsenal, 03-01-2026, Pre-Game"],
+["01-03",212,0,"Aston Villa Vs. Nottingham Forest, 03-01-2026, Pre-Game"],
+["01-03",104,0,"Leeds United Vs. Manchester United, 04-01-2026, Pre-Game"],
+["01-03",89,0,"Wolverhampton Vs. West Ham, 03-01-2026, Pre-Game"],
+["01-03",75,0,"Brighton and Hove Albion Vs. Burnley, 03-01-2026, Pre-Game"],
+["01-03",7,0,"GW 20 Live"],
+["01-03",3,0,"The Recap - Saturday"],
+["01-02",20591,1462,"Burnley Vs. Manchester United, 07-01-2026, Pre-Game"],
+["01-02",13774,501,"Manchester City Vs. Brighton and Hove Albion, 07-01-2026, Pre-Game"],
+["01-02",12460,2082,"Best MW19 player ✨"],
+["01-02",12367,335,"AFC Bournemouth Vs. Tottenham Hotspur, 07-01-2026, Pre-Game"],
+["01-02",11966,762,"Fulham Vs. Chelsea, 07-01-2026, Pre-Game"],
+["01-02",10016,388,"Newcastle Vs. Leeds United, 07-01-2026, Pre-Game"],
+["01-02",8388,181,"Crystal Palace Vs. Aston Villa, 07-01-2026, Pre-Game"],
+["01-02",6129,137,"Everton Vs. Wolverhampton, 07-01-2026, Pre-Game"],
+["01-02",5767,115,"Brentford Vs. Sunderland, 07-01-2026, Pre-Game"],
+["01-02",1675,28,"Best MW19 goals ⚽"],
+["01-01",53551,2007,"Top stories"],
+["01-01",35207,3173,"Manchester City Vs. Chelsea, 04-01-2026, Pre-Game"],
+["01-01",29641,3608,"Liverpool Vs. Leeds United, 01-01-2026"],
+["01-01",28057,3041,"Sunderland Vs. Manchester City, 01-01-2026"],
+["01-01",27581,2025,"Leeds United Vs. Manchester United, 04-01-2026, Pre-Game"],
+["01-01",18956,2017,"BOUARS preview"],
+["01-01",18831,1186,"Fulham Vs. Liverpool, 04-01-2026, Pre-Game"],
+["01-01",18514,343,"Sunderland Vs. Manchester City, 01-01-2026, Post-Game"],
+["01-01",15952,258,"Liverpool Vs. Leeds United, 01-01-2026, Post-Game"],
+["01-01",14818,909,"Crystal Palace Vs. Fulham, 01-01-2026"],
+["01-01",12595,587,"Brentford Vs. Tottenham Hotspur, 01-01-2026"],
+["01-01",10634,649,"AVLNFO preview"],
+["01-01",10497,82,"Brentford Vs. Tottenham Hotspur, 01-01-2026, Post-Game"],
+["01-01",10317,378,"Tottenham Hotspur Vs. Sunderland, 04-01-2026, Pre-Game"],
+["01-01",10022,333,"Everton Vs. Brentford, 04-01-2026, Pre-Game"],
+["01-01",9428,463,"Newcastle Vs. Crystal Palace, 04-01-2026, Pre-Game"],
+["01-01",7838,183,"WOLWHU preview"],
+["01-01",7581,94,"Thursday's goals ⚽️, 01-01-2026"],
+["01-01",7140,229,"BHABUR preview"],
+["01-01",802,0,"Aston Villa Vs. Nottingham Forest, 03-01-2026, Pre-Game"],
+["01-01",353,0,"AFC Bournemouth Vs. Arsenal, 03-01-2026, Pre-Game"],
+["01-01",76,0,"Brighton and Hove Albion Vs. Burnley, 03-01-2026, Pre-Game"],
+["01-01",71,0,"Wolverhampton Vs. West Ham, 03-01-2026, Pre-Game"],
+["01-01",17,0,"GW 19 Review"],
+["01-01",15,0,"GW 20 Preview"],
+["01-01",4,0,"The Recap - Thursday"]
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COUNTRY DATA — F_STORY_BY_COUNTRY, Jan 1–May 17 2026
+// Columns: stories, users, views, cta, ctr%, completion%
+// ─────────────────────────────────────────────────────────────────────────────
+const COUNTRY_DATA = [
+  { id:'all', name:'All Countries', flag:'🌍',  stories:null, users:null, views:null, cta:null, ctr:null, completion:null },
+  { id:'gb',  name:'United Kingdom', flag:'🇬🇧', stories:2092, users:373149, views:2368105, cta:146856, ctr:7.0,  completion:42 },
+  { id:'ke',  name:'Kenya',          flag:'🇰🇪', stories:1704, users:218781, views:1250000, cta:147033, ctr:13.0, completion:43 },
+  { id:'ng',  name:'Nigeria',        flag:'🇳🇬', stories:1635, users:156027, views:1059705, cta:88391,  ctr:9.0,  completion:49 },
+  { id:'us',  name:'United States',  flag:'🇺🇸', stories:1925, users:121416, views:615374,  cta:46464,  ctr:8.0,  completion:42 },
+  { id:'za',  name:'South Africa',   flag:'🇿🇦', stories:1831, users:113060, views:757996,  cta:52172,  ctr:8.0,  completion:49 },
+  { id:'ug',  name:'Uganda',         flag:'🇺🇬', stories:1511, users:100644, views:736740,  cta:84585,  ctr:13.0, completion:43 },
+  { id:'et',  name:'Ethiopia',       flag:'🇪🇹', stories:1496, users:81496,  views:520049,  cta:63548,  ctr:14.0, completion:27 },
+  { id:'eg',  name:'Egypt',          flag:'🇪🇬', stories:1746, users:83348,  views:377199,  cta:24883,  ctr:7.0,  completion:40 },
+  { id:'my',  name:'Malaysia',       flag:'🇲🇾', stories:1588, users:72864,  views:402474,  cta:17871,  ctr:5.0,  completion:48 },
+  { id:'au',  name:'Australia',      flag:'🇦🇺', stories:1588, users:41673,  views:269500,  cta:12789,  ctr:5.0,  completion:46 },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CATEGORIES
+// ─────────────────────────────────────────────────────────────────────────────
+const CATS = [
+  { id:'all',     label:'All Stories',  color:'#e5ff00' },
+  { id:'live',    label:'Live Match',   color:'#2d51ff' },
+  { id:'post',    label:'Post-Game',    color:'#34d399' },
+  { id:'pre',     label:'Pre-Game',     color:'#a7cafc' },
+  { id:'edit',    label:'Editorial',    color:'#fb923c' },
+  { id:'news',    label:'Club News',    color:'#f472b6' },
+];
+
+function categorize(name) {
+  if (name.includes(', Post-Game')) return 'post';
+  if (name.includes(', Pre-Game'))  return 'pre';
+  if (name.includes(' Vs. '))       return 'live';
+  const n = name.toLowerCase();
+  if (/\bvote\b|wins\s*[🌟⭐🌠]|\bteam of the week\b|best mw\d|best 25|mw\d+ (goals|saves|stats|best)|fixtures|gw \d|player of mw|award winner|stats leader|best player of|best mw|review\b|preview\b|live\b/.test(n)) return 'edit';
+  return 'news';
+}
+
+// Tag each story
+const TAGGED = STORIES.map(s => ({ date:s[0], views:s[1], cta:s[2], name:s[3], cat:categorize(s[3]) }));
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHART.JS SETUP
+// ─────────────────────────────────────────────────────────────────────────────
+Chart.register(ChartDataLabels);
+Chart.defaults.color = '#a0a0aa';
+Chart.defaults.borderColor = '#1c1c22';
+Chart.defaults.plugins.tooltip.backgroundColor = '#1c1c22';
+Chart.defaults.plugins.tooltip.borderColor = '#2a2a34';
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.titleColor = '#e5ff00';
+Chart.defaults.plugins.tooltip.bodyColor = '#f0f0f2';
+Chart.defaults.plugins.tooltip.padding = 10;
+
+const charts = {};
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+function getCtx(id) { return document.getElementById(id).getContext('2d'); }
+const fmt = n => n>=1e6 ? (n/1e6).toFixed(2)+'M' : n>=1e3 ? (n/1e3).toFixed(1)+'K' : String(n);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD CATEGORY PILLS
+// ─────────────────────────────────────────────────────────────────────────────
+let activeCAT = 'all';
+
+const pillWrap = document.getElementById('catPills');
+CATS.forEach(c => {
+  const p = document.createElement('div');
+  p.className = 'cat-pill' + (c.id==='all'?' active':'');
+  p.dataset.id = c.id;
+  p.innerHTML = `<span class="cat-dot" style="background:${c.color}"></span>${c.label}`;
+  p.addEventListener('click', () => {
+    document.querySelectorAll('#catPills .cat-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    activeCAT = c.id;
+    render();
+  });
+  pillWrap.appendChild(p);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD COUNTRY DROPDOWN
+// ─────────────────────────────────────────────────────────────────────────────
+let activeCOUNTRY = 'all';
+
+const countrySelect = document.getElementById('countrySelect');
+COUNTRY_DATA.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c.id;
+  opt.textContent = `${c.flag} ${c.name}`;
+  countrySelect.appendChild(opt);
+});
+countrySelect.addEventListener('change', () => {
+  activeCOUNTRY = countrySelect.value;
+  countrySelect.classList.toggle('active', activeCOUNTRY !== 'all');
+  render();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────────────────────
+function setKpiChange(id, pct) {
+  const el = document.getElementById(id);
+  if (pct === null || pct === undefined) { el.style.display='none'; return; }
+  el.style.display = 'inline-flex';
+  const n = parseFloat(pct);
+  const dir = n > 0 ? 'up' : n < 0 ? 'down' : 'neutral';
+  const arrow = n > 0 ? '↑' : n < 0 ? '↓' : '→';
+  el.className = `kpi-change ${dir}`;
+  el.textContent = `${arrow} ${Math.abs(n).toFixed(1)}% vs Apr`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER LINE CHART (static, p60d data) + average reference line
+// ─────────────────────────────────────────────────────────────────────────────
+(function buildLineChart() {
+  const ctx = getCtx('lineChart');
+  const g = ctx.createLinearGradient(0,0,0,220);
+  g.addColorStop(0,'rgba(45,81,255,0.35)');
+  g.addColorStop(1,'rgba(45,81,255,0.00)');
+
+  // Compute average excluding today (partial day)
+  const p60dAvg = Math.round(P60D.slice(0,-1).reduce((a,r)=>a+r[1],0) / (P60D.length-1));
+
+  charts['line'] = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: P60D.map(r=>r[0]),
+      datasets:[
+        {
+          label:'Story Views',
+          data: P60D.map(r=>r[1]),
+          borderColor:'#2d51ff',
+          backgroundColor: g,
+          borderWidth:2, pointRadius:0, pointHoverRadius:5,
+          pointHoverBackgroundColor:'#e5ff00', tension:0.4, fill:true,
+          order:2
+        },
+        {
+          label:'59-day Avg',
+          data: Array(P60D.length).fill(p60dAvg),
+          borderColor:'#e5ff00',
+          borderDash:[6,4],
+          borderWidth:1.5,
+          pointRadius:0,
+          pointHoverRadius:0,
+          fill:false,
+          tension:0,
+          order:1
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{
+          display:true,
+          position:'top',
+          align:'end',
+          labels:{
+            color:'#a0a0aa',font:{size:10},
+            boxWidth:20,boxHeight:2,padding:12,
+            usePointStyle:false
+          }
+        },
+        datalabels:{display:false},
+        tooltip:{
+          callbacks:{
+            label: ctx => {
+              if (ctx.dataset.label==='59-day Avg') return ` Avg: ${ctx.parsed.y.toLocaleString()} views`;
+              return ` ${ctx.parsed.y.toLocaleString()} views`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{
+          grid:{color:'#1c1c22'},border:{color:'#2a2a34'},
+          ticks:{maxRotation:0,color:'#666670',callback:(v,i)=>i%5===0?P60D[i][0]:''}
+        },
+        y:{
+          grid:{color:'#1c1c22'},border:{color:'#2a2a34'},
+          ticks:{color:'#666670',callback:v=>fmt(v)}
+        }
+      }
+    }
+  });
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER (triggered by category or country change)
+// ─────────────────────────────────────────────────────────────────────────────
+function render() {
+  const filtered    = activeCAT==='all' ? TAGGED : TAGGED.filter(s=>s.cat===activeCAT);
+  const catMeta     = CATS.find(c=>c.id===activeCAT);
+  const countryObj  = COUNTRY_DATA.find(c=>c.id===activeCOUNTRY);
+  const isCountry   = activeCOUNTRY !== 'all';
+
+  // ── KPIs ─────────────────────────────────────────────────────────────────
+  let totalStories, totalViews, totalCTA, storiesChg, viewsChg, ctaChg;
+
+  if (isCountry) {
+    // Country view: use F_STORY_BY_COUNTRY snapshot (Jan–May 17)
+    totalStories = countryObj.stories;
+    totalViews   = countryObj.views;
+    totalCTA     = countryObj.cta;
+    storiesChg   = null; viewsChg = null; ctaChg = null;
+  } else {
+    // Global / category view: derive from per-story TAGGED array
+    totalStories = filtered.length;
+    totalViews   = filtered.reduce((a,s)=>a+s.views,0);
+    totalCTA     = filtered.reduce((a,s)=>a+s.cta,0);
+
+    if (activeCAT === 'all') {
+      // MTD comparison: May 1-17 vs April 1-17 (day-aligned)
+      const DOM = 17;
+      const may   = TAGGED.filter(s=>s.date.startsWith("05-") && +s.date.slice(3)<=DOM);
+      const apr   = TAGGED.filter(s=>s.date.startsWith("04-") && +s.date.slice(3)<=DOM);
+      const mayV  = may.reduce((a,s)=>a+s.views,0);
+      const aprV  = apr.reduce((a,s)=>a+s.views,0);
+      const mayCT = may.reduce((a,s)=>a+s.cta,0);
+      const aprCT = apr.reduce((a,s)=>a+s.cta,0);
+      storiesChg  = apr.length>0  ? ((may.length-apr.length)/apr.length*100).toFixed(1)  : null;
+      viewsChg    = aprV>0        ? ((mayV-aprV)/aprV*100).toFixed(1)                     : null;
+      ctaChg      = aprCT>0       ? ((mayCT-aprCT)/aprCT*100).toFixed(1)                  : null;
+    } else {
+      storiesChg = null; viewsChg = null; ctaChg = null;
+    }
+  }
+
+  const avgCTR = totalViews>0 ? ((totalCTA/totalViews)*100).toFixed(1) : '0.0';
+
+  document.getElementById('kpi-stories').textContent = totalStories.toLocaleString();
+  setKpiChange('kpi-stories-change', storiesChg);
+  document.getElementById('kpi-stories-sub').textContent = isCountry
+    ? `${countryObj.name} · Jan–May 17`
+    : (activeCAT==='all' ? 'Jan 1 – May 17, 2026' : catMeta.label + ' stories only');
+
+  document.getElementById('kpi-views').textContent = fmt(totalViews);
+  setKpiChange('kpi-views-change', viewsChg);
+  document.getElementById('kpi-views-sub').textContent = isCountry
+    ? `${(countryObj.users||0).toLocaleString()} unique users`
+    : (activeCAT==='all' ? 'Across all story categories' : 'In ' + catMeta.label + ' stories');
+
+  document.getElementById('kpi-cta').textContent = fmt(totalCTA);
+  setKpiChange('kpi-cta-change', ctaChg);
+  document.getElementById('kpi-cta-sub').textContent = isCountry
+    ? `CTR: ${countryObj.ctr}% · Completion: ${countryObj.completion}%`
+    : 'Avg CTR: ' + avgCTR + '%';
+
+  // Top 10 bar chart
+  const top10 = [...filtered].sort((a,b)=>b.views-a.views).slice(0,10);
+  document.getElementById('barTitle').textContent = 'Top 10 Stories by Views';
+  document.getElementById('barSub').textContent = catMeta.label + ' — sorted by views';
+
+  destroyChart('bar');
+  charts['bar'] = new Chart(getCtx('barChart'), {
+    type:'bar',
+    data:{
+      labels: top10.map(s=>s.name.length>30?s.name.slice(0,28)+'…':s.name),
+      datasets:[{
+        label:'Story Views',
+        data: top10.map(s=>s.views),
+        backgroundColor: catMeta.color+'bb',
+        borderColor: catMeta.color,
+        borderWidth:1, borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        datalabels:{display:false},
+        tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.x.toLocaleString()+' views'}}
+      },
+      scales:{
+        x:{grid:{color:'#1c1c22'},border:{color:'#2a2a34'},ticks:{color:'#666670',callback:v=>fmt(v)}},
+        y:{grid:{display:false},border:{color:'#2a2a34'},ticks:{color:'#c9d1d9',font:{size:10}}}
+      }
+    }
+  });
+
+  // Table (top 20)
+  const top20 = [...filtered].sort((a,b)=>b.views-a.views).slice(0,20);
+  const maxV   = top20[0]?.views || 1;
+  document.getElementById('tableTitle').textContent = 'Top 20 Stories — ' + catMeta.label;
+  document.getElementById('tableSub').textContent = 'Ranked by story views · Jan–May 2026 · Live Snowflake data';
+
+  const tbody = document.getElementById('storyRows');
+  tbody.innerHTML = '';
+  top20.forEach((s,i) => {
+    const catColor = (CATS.find(c=>c.id===s.cat)||CATS[0]).color;
+    const ctr = s.views>0 ? ((s.cta/s.views)*100).toFixed(1)+'%' : '—';
+    const pct  = ((s.views/maxV)*100).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:#666670;font-weight:600">${i+1}</td>
+      <td><span class="story-name">${s.name}</span><span class="cat-tag" style="background:${catColor}22;color:${catColor}">${(CATS.find(c=>c.id===s.cat)||CATS[0]).label}</span></td>
+      <td style="color:#666670">2026-${s.date}</td>
+      <td>
+        <div class="views-bar-wrap">
+          <div class="views-bar-bg"><div class="views-bar-fill" style="width:${pct}%"></div></div>
+          <span class="views-num">${s.views.toLocaleString()}</span>
+        </div>
+      </td>
+      <td style="text-align:right;font-weight:600;color:#f0f0f2">${s.cta.toLocaleString()}</td>
+      <td style="text-align:right;color:${parseFloat(ctr)>10?'#34d399':parseFloat(ctr)>5?'#fb923c':'#a0a0aa'}">${ctr}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
